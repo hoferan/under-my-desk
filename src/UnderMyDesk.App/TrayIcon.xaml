@@ -1,0 +1,24 @@
+<ResourceDictionary x:Class="UnderMyDesk.App.TrayIcon"
+                    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:tb="clr-namespace:H.NotifyIcon;assembly=H.NotifyIcon.Wpf">
+    <tb:TaskbarIcon x:Key="TrayIcon"
+                    ToolTipText="Under My Desk"
+                    NoLeftClickDelay="True"
+                    MenuActivation="RightClick"
+                    TrayLeftMouseUp="Tray_LeftMouseUp">
+        <tb:TaskbarIcon.ContextMenu>
+            <ContextMenu Style="{StaticResource ThemedMenu}">
+                <MenuItem Style="{StaticResource ThemedMenuItem}" Header="Open" FontWeight="SemiBold"
+                          Click="Open_Click" />
+                <MenuItem Style="{StaticResource ThemedMenuItem}" Header="Overlay" IsCheckable="True"
+                          IsChecked="{Binding ShowOverlay, Mode=TwoWay}" />
+                <MenuItem Style="{StaticResource ThemedMenuItem}" Header="Settings" Click="Settings_Click" />
+                <Separator Style="{StaticResource ThemedSeparator}" />
+                <MenuItem Style="{StaticResource ThemedMenuItem}" Header="Restart to update" Tag="Restart"
+                          Visibility="Collapsed" Click="Restart_Click" />
+                <MenuItem Style="{StaticResource ThemedMenuItem}" Header="Quit" Click="Quit_Click" />
+            </ContextMenu>
+        </tb:TaskbarIcon.ContextMenu>
+    </tb:TaskbarIcon>
+</ResourceDictionary>

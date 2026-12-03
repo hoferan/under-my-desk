@@ -1,0 +1,11 @@
+<Project>
+
+  <PropertyGroup>
+    <Version>1.0.0</Version>
+    <Authors>André Hofer</Authors>
+    <Company>André Hofer</Company>
+    <Product>Under My Desk</Product>
+    <Copyright>Copyright (c) 2026 André Hofer</Copyright>
+  </PropertyGroup>
+
+</Project>

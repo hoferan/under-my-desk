@@ -1,0 +1,21 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      nuget:
+        update-types: [minor, patch]
+    ignore:
+      # New majors are updated by hand, after reading what changed.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

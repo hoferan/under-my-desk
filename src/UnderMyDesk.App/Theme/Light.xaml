@@ -1,0 +1,37 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+    <SolidColorBrush x:Key="Bg" Color="#EEF0EE" />
+    <SolidColorBrush x:Key="SurfaceBase" Color="#F7F8F7" />
+    <SolidColorBrush x:Key="Surface" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Border" Color="#E1E3E1" />
+    <SolidColorBrush x:Key="BorderSoft" Color="#EEEFEE" />
+    <SolidColorBrush x:Key="Text" Color="#1B1B1B" />
+    <SolidColorBrush x:Key="Text2" Color="#5A5E5B" />
+    <SolidColorBrush x:Key="Accent" Color="#1E7A57" />
+    <SolidColorBrush x:Key="OnAccent" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Track" Color="#D6D9D6" />
+    <SolidColorBrush x:Key="TrackSmall" Color="#D0D4D1" />
+    <!-- Shapes of controls that must stand out (switch off, text box line): 3:1 or more on Surface and SurfaceBase. -->
+    <SolidColorBrush x:Key="Outline" Color="#878A88" />
+    <SolidColorBrush x:Key="Goal" Color="#9A6008" />
+    <!-- Error text and icons; 4.5:1 or more on Bg, SurfaceBase and Surface. -->
+    <SolidColorBrush x:Key="Error" Color="#C42B1C" />
+    <!-- Bars below the goal: 3:1 or more on Surface, and lighter than Accent. -->
+    <SolidColorBrush x:Key="Under" Color="#5A9A80" />
+    <SolidColorBrush x:Key="NavSel" Color="#E2E5E2" />
+    <SolidColorBrush x:Key="SurfaceHover" Color="#E2E5E2" />
+    <SolidColorBrush x:Key="Tile" Color="#BFFFFFFF" />
+    <SolidColorBrush x:Key="Chip" Color="#1A1E7A57" />
+    <SolidColorBrush x:Key="Glass" Color="#EBFFFFFF" />
+    <SolidColorBrush x:Key="ScrollThumb" Color="#72000000" />
+    <SolidColorBrush x:Key="CaptionHover" Color="#12000000" />
+    <SolidColorBrush x:Key="CaptionPressed" Color="#22000000" />
+    <Color x:Key="ShadowColor">#29142826</Color>
+    <!-- DropShadowEffect ignores the alpha of its colour, so the overlay sets this as its opacity. -->
+    <sys:Double x:Key="ShadowOpacity">0.16</sys:Double>
+    <LinearGradientBrush x:Key="LiveBg" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#DDF0E6" Offset="0" />
+        <GradientStop Color="#F4FAF6" Offset="0.7" />
+    </LinearGradientBrush>
+</ResourceDictionary>

@@ -1,0 +1,68 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Version from tag
+        run: |
+          $version = '${{ github.ref_name }}'.Substring(1)
+          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "Tag ${{ github.ref_name }} is not vX.Y.Z" }
+          "VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Check the version in Directory.Build.props
+        run: |
+          $props = (Select-Xml -Path Directory.Build.props -XPath '//Version').Node.InnerText
+          if ($props -ne $env:VERSION) { throw "Tag ${{ github.ref_name }} does not match <Version>$props</Version> in Directory.Build.props" }
+
+      - name: Build
+        run: dotnet build UnderMyDesk.sln -c Release -warnaserror -p:Version=$env:VERSION
+
+      - name: Test
+        run: dotnet test UnderMyDesk.sln -c Release --no-build
+
+      - name: Smoke tests
+        run: dotnet test tests/UnderMyDesk.App.SmokeTests -c Release
+
+      # vpk must match the Velopack package version in the app project.
+      - name: Install vpk
+        run: |
+          $version = (Select-Xml -Path src/UnderMyDesk.App/UnderMyDesk.App.csproj -XPath "//PackageReference[@Include='Velopack']").Node.Version
+          dotnet tool install --global vpk --version $version
+
+      # The previous release lets vpk build a delta package, so updates download only what changed.
+      - name: Download previous release
+        run: vpk download github --repoUrl ${{ github.server_url }}/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }} --outputDir artifacts/releases
+
+      # Publishes self-contained win-x64 with LICENSE and the notice files next to the exe, then runs vpk pack with
+      # the splash in build/splash.png (drawn by tools/icon/make_splash.py).
+      - name: Publish and pack
+        run: ./build/pack.ps1 -Version $env:VERSION -KeepReleases
+
+      - name: Upload to GitHub Releases
+        run: |
+          $pre = if ($env:VERSION.Contains('-')) { '--pre' } else { @() }
+          vpk upload github `
+            --repoUrl ${{ github.server_url }}/${{ github.repository }} `
+            --token ${{ secrets.GITHUB_TOKEN }} `
+            --outputDir artifacts/releases `
+            --publish `
+            --releaseName "Under My Desk $env:VERSION" `
+            --tag ${{ github.ref_name }} `
+            $pre

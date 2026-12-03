@@ -1,0 +1,43 @@
+name: Pad support
+description: Under My Desk can't read your pad, or shows it without a name.
+labels: [pad support]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Thanks for helping to support more pads. [docs/adding-a-pad.md](https://github.com/hoferan/under-my-desk/blob/main/docs/adding-a-pad.md)
+        explains how to capture what the pad sends with `--log-frames`.
+  - type: input
+    id: pad
+    attributes:
+      label: Pad
+      description: Brand, product name and model number.
+      placeholder: UREVO SpaceWalk E3S, URTM028
+    validations:
+      required: true
+  - type: dropdown
+    id: state
+    attributes:
+      label: What Under My Desk shows
+      options:
+        - Settings says the pad isn't supported
+        - The pad connects, but the numbers are wrong or missing
+        - The pad doesn't show up in the picker
+        - The pad works, but shows without its product name
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: >
+        undermydesk.log from a few minutes of walking with --log-frames: the scan found, identified or unsupported pad
+        lines and the notify lines. Settings > Open data folder opens the folder with the log.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: What you did while logging (speeds, pauses, stops), and how the pad's own app shows the walk.

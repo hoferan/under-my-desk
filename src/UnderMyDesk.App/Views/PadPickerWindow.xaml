@@ -1,0 +1,39 @@
+<Window x:Class="UnderMyDesk.App.Views.PadPickerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:theme="clr-namespace:UnderMyDesk.App.Theme"
+        xmlns:views="clr-namespace:UnderMyDesk.App.Views"
+        Title="Choose your walking pad"
+        Width="420" Height="380" MinWidth="320" MinHeight="260"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource Bg}"
+        Foreground="{DynamicResource Text}"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        UseLayoutRounding="True">
+    <DockPanel>
+        <Grid x:Name="TitleBar" DockPanel.Dock="Top" Height="{x:Static theme:WindowFrame.TitleBarHeight}"
+              Visibility="Collapsed">
+            <StackPanel Orientation="Horizontal" Margin="16,0,0,0">
+                <Image Source="{x:Static theme:AppIcon.TitleBarImage}" Width="16" Height="16" VerticalAlignment="Center"
+                       RenderOptions.BitmapScalingMode="HighQuality" />
+                <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" Margin="12,0,0,0"
+                           FontSize="12" VerticalAlignment="Center" />
+            </StackPanel>
+            <theme:CaptionButtons x:Name="CaptionButtons" CanMaximise="False" />
+        </Grid>
+        <DockPanel Margin="12">
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="ScanButton" Content="Scan again" Margin="0,0,8,0" Style="{StaticResource OutlineButton}"
+                            Command="{Binding ScanCommand}" />
+                    <Button x:Name="UseButton" Content="Use this pad" IsDefault="True"
+                            IsEnabled="{Binding HasSelection}" Style="{StaticResource AccentButton}"
+                            Click="UseButton_Click" />
+                </StackPanel>
+                <TextBlock x:Name="StatusText" Text="{Binding Status}" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Text2}" />
+            </DockPanel>
+            <views:PadListView x:Name="PadListView" PadActivated="UsePad" />
+        </DockPanel>
+    </DockPanel>
+</Window>

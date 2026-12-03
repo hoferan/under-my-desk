@@ -1,0 +1,106 @@
+<Window x:Class="UnderMyDesk.App.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:theme="clr-namespace:UnderMyDesk.App.Theme"
+        xmlns:local="clr-namespace:UnderMyDesk.App.Views"
+        Title="Under My Desk"
+        Width="{x:Static local:MainWindow.DefaultWidth}" Height="{x:Static local:MainWindow.DefaultHeight}"
+        MinWidth="760" MinHeight="620"
+        Background="{DynamicResource Bg}"
+        Foreground="{DynamicResource Text}"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        Typography.NumeralAlignment="Tabular"
+        UseLayoutRounding="True">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Grid x:Name="TitleBar" Grid.ColumnSpan="2" Height="{x:Static theme:WindowFrame.TitleBarHeight}"
+              Visibility="Collapsed">
+            <StackPanel Orientation="Horizontal" Margin="16,0,0,0">
+                <Image Source="{x:Static theme:AppIcon.TitleBarImage}" Width="16" Height="16" VerticalAlignment="Center"
+                       RenderOptions.BitmapScalingMode="HighQuality" />
+                <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" Margin="12,0,0,0"
+                           FontSize="12" VerticalAlignment="Center" />
+            </StackPanel>
+            <theme:CaptionButtons x:Name="CaptionButtons" />
+        </Grid>
+
+        <!-- Holds the room of the docked menu. The menu itself spans both columns, so that in a narrow window it
+             can open over the content. -->
+        <Border x:Name="PaneSpace" Grid.Row="1" Width="180" />
+
+        <Grid x:Name="Pane" Grid.Row="1" Grid.ColumnSpan="2" Width="180" HorizontalAlignment="Left"
+              Panel.ZIndex="1">
+            <Border x:Name="PaneBackdrop" Background="{DynamicResource Bg}" BorderBrush="{DynamicResource Border}"
+                    BorderThickness="0,1,1,0" CornerRadius="0,8,0,0" Visibility="Collapsed">
+                <Border.Effect>
+                    <DropShadowEffect Color="{DynamicResource ShadowColor}" BlurRadius="16" ShadowDepth="0" />
+                </Border.Effect>
+            </Border>
+            <Grid x:Name="NavItems" Margin="4,0,4,8" ClipToBounds="True" AutomationProperties.Name="Sections">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Button x:Name="PaneToggle" Style="{StaticResource NavToggle}" Margin="0,0,0,4"
+                        Click="PaneToggle_Click" />
+                <RadioButton x:Name="TodayNav" Grid.Row="1" GroupName="Sections" Content="Today"
+                             theme:NavPane.Glyph="&#xE805;" Style="{StaticResource NavItem}"
+                             Checked="Nav_Checked" Tag="Today" />
+                <RadioButton x:Name="HistoryNav" Grid.Row="2" GroupName="Sections" Content="History"
+                             theme:NavPane.Glyph="&#xE81C;" Style="{StaticResource NavItem}"
+                             Checked="Nav_Checked" Tag="History" />
+                <RadioButton x:Name="SettingsNav" Grid.Row="4" GroupName="Sections" Content="Settings"
+                             theme:NavPane.Glyph="&#xE713;" Style="{StaticResource NavItem}"
+                             Checked="Nav_Checked" Tag="Settings" />
+            </Grid>
+        </Grid>
+
+        <Border Grid.Row="1" Grid.Column="1" Background="{DynamicResource SurfaceBase}" BorderBrush="{DynamicResource Border}"
+                BorderThickness="1,1,0,0" CornerRadius="8,0,0,0" Padding="32,28"
+                PreviewMouseDown="Content_PreviewMouseDown">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- A downloaded update, on every page until it is installed or closed for this version. -->
+                <Border x:Name="UpdateBar" Style="{StaticResource InlineBar}" Margin="0,0,0,20"
+                        Visibility="Collapsed" AutomationProperties.Name="Update ready">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="&#xE896;" FontFamily="{StaticResource IconFont}" FontSize="14"
+                                   Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <TextBlock x:Name="UpdateText" Grid.Column="1" TextWrapping="Wrap" VerticalAlignment="Center"
+                                   AutomationProperties.LiveSetting="Polite" />
+                        <Button x:Name="UpdateRestartButton" Grid.Column="2" Content="Restart now"
+                                Style="{StaticResource TextButton}" Click="UpdateRestart_Click" />
+                        <Button x:Name="UpdateCloseButton" Grid.Column="3" Style="{StaticResource IconButton}"
+                                Margin="6,0,0,0" Click="UpdateClose_Click"
+                                AutomationProperties.Name="Close" ToolTip="Close">
+                            <TextBlock Text="&#xE711;" FontFamily="{StaticResource IconFont}" FontSize="10" />
+                        </Button>
+                    </Grid>
+                </Border>
+
+                <ContentControl x:Name="SectionHost" Grid.Row="1" IsTabStop="False" />
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

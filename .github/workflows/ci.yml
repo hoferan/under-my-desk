@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Pull requests from forks run with a read-only token.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Build
+        run: dotnet build UnderMyDesk.sln -c Release -warnaserror
+
+      - name: Test
+        run: dotnet test UnderMyDesk.sln -c Release --no-build
+
+      - name: Smoke tests
+        run: dotnet test tests/UnderMyDesk.App.SmokeTests -c Release
