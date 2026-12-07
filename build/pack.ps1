@@ -48,7 +48,9 @@ if ($LASTEXITCODE) { throw "installing vpk $vpkVersion failed" }
 Write-Host "Publishing Under My Desk $Version"
 if (Test-Path $publish) { Remove-Item $publish -Recurse -Force }
 $notesFile = if ($ReleaseNotes) { (Resolve-Path -LiteralPath $ReleaseNotes).Path }
-$embed = if ($notesFile) { "-p:ReleaseNotesFile=$notesFile" } else { @() }
+# Build an array: splatting a plain string passes it to dotnet one character at a time.
+$embed = @()
+if ($notesFile) { $embed = @("-p:ReleaseNotesFile=$notesFile") }
 dotnet publish $app -c Release -r win-x64 --self-contained -p:Version=$Version @embed -o $publish
 if ($LASTEXITCODE) { throw 'dotnet publish failed' }
 
