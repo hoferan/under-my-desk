@@ -76,8 +76,10 @@ While it installs, Setup shows `build/splash.png`. To redraw it, run `python too
 Under My Desk uses semantic versioning. Changes that people will notice go into [CHANGELOG.md](CHANGELOG.md) under `## Unreleased` as they are made. To release:
 
 1. In `CHANGELOG.md`, rename `## Unreleased` to `## X.Y.Z (YYYY-MM-DD)` and add a new, empty `## Unreleased` above it.
-2. Set `<Version>` in `Directory.Build.props` to the new version and commit both files.
-3. Tag the commit `vX.Y.Z` (for example `v1.2.0`) and push the tag.
+2. Set `<Version>` in `Directory.Build.props` to the new version and open a pull request with both files.
+3. Once it is merged, tag the merge commit `vX.Y.Z` (for example `v1.2.0`) and push the tag.
+
+The Prepare release workflow does steps 1 and 2. Start it from the Actions tab and enter the version. It stops when the version isn't higher than `<Version>` or when Unreleased is empty. Otherwise it opens the pull request "chore: release X.Y.Z" with the notes in its description and starts CI on it. The workflow needs "Allow GitHub Actions to create and approve pull requests" under Settings > Actions > General. To make the same change locally, run `./build/prepare-release.ps1 -Version X.Y.Z`.
 
 The release workflow takes the version from the tag, builds and tests, packs the installer with a delta against the previous release and publishes the GitHub release "Under My Desk X.Y.Z". The version's section of the changelog becomes the text of the release. It also goes into the package, and the app shows it before restarting into the update. A tag with a suffix such as `v1.3.0-beta.1` becomes a pre-release, which installed apps ignore. It needs a section of its own, such as `## 1.3.0-beta.1 (2027-02-01)`.
 

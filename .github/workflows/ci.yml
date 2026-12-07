@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The Prepare release workflow starts CI this way, because its pull request starts no workflow by itself.
+  workflow_dispatch:
 
 # Pull requests from forks run with a read-only token.
 permissions:

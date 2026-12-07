@@ -1,0 +1,84 @@
+name: Prepare release
+
+# Started by hand from the Actions tab. Opens the pull request that turns the Unreleased notes into a release, like
+# steps 1 and 2 under "Releasing" in the README. Tagging the merged commit stays a manual step.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, such as 1.2.0 or 1.3.0-beta.1
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+  # Starts CI on the release branch, see the last step.
+  actions: write
+
+concurrency:
+  group: prepare-release
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      # The scripts read the input from the environment, so quotes or $ in it cannot run as code.
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Check that the branch is new
+        run: |
+          $branch = "release/$env:VERSION"
+          git ls-remote --exit-code --heads origin $branch | Out-Null
+          if ($LASTEXITCODE -eq 0) { throw "$branch exists already. Delete it or merge its pull request first." }
+          if ($LASTEXITCODE -ne 2) { throw "git ls-remote failed with exit code $LASTEXITCODE" }
+          "BRANCH=$branch" >> $env:GITHUB_ENV
+          # Exit code 2 means the branch does not exist, which is what this step wants.
+          exit 0
+
+      # Fails without a change when the version is invalid or not higher, or when Unreleased holds nothing.
+      - name: Changelog and version
+        run: ./build/prepare-release.ps1 -Version $env:VERSION
+
+      - name: Release notes
+        run: ./build/release-notes.ps1 -Version $env:VERSION -OutFile "$env:RUNNER_TEMP/release-notes.md"
+
+      - name: Commit and push
+        run: |
+          # Stop at the first git command that fails.
+          $PSNativeCommandUseErrorActionPreference = $true
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c $env:BRANCH
+          git add CHANGELOG.md Directory.Build.props
+          git commit -m "chore: release $env:VERSION"
+          git push origin $env:BRANCH
+
+      - name: Open the pull request
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $notes = Get-Content -Raw "$env:RUNNER_TEMP/release-notes.md"
+          $body = @"
+          Moves the Unreleased notes into a $env:VERSION section of the changelog and sets the version to $env:VERSION.
+
+          After merging, tag the merge commit ``v$env:VERSION`` and push the tag. That starts the release workflow.
+
+          ## Release notes
+
+          $notes
+          "@
+          $body | Out-File -Encoding utf8NoBOM "$env:RUNNER_TEMP/body.md"
+          gh pr create --base main --head $env:BRANCH --title "chore: release $env:VERSION" --body-file "$env:RUNNER_TEMP/body.md"
+
+      # GitHub starts no workflow for a pull request that this token opened, so the required build check would never
+      # run. A workflow_dispatch is the exception: its run reports the check on the same commit.
+      - name: Start CI on the branch
+        run: gh workflow run ci.yml --ref $env:BRANCH
