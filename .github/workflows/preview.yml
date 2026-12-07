@@ -156,10 +156,39 @@ jobs:
             --releaseName "Under My Desk $env:VERSION" `
             --tag $env:TAG
 
+      # A stable release can come out while this preview builds. This version was worked out against the stable
+      # release before that one, so it may sit above the new release, and the next previews would then fail to pack.
+      # This check runs after the draft upload, and the release run looks for drafts before it tags, so one of the two
+      # runs sees the other. The race stays open only when both checks fall in the few seconds between the release
+      # run's check and its tag push.
+      - name: Check for a newer stable release
+        id: overtaken
+        if: steps.check.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BASE: ${{ steps.info.outputs.base }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          Import-Module ./build/Release.psm1
+          # Drafts and bare tags count too, since a stable run pushes its tag before it uploads.
+          $tags = @(gh release list --repo $env:GITHUB_REPOSITORY --limit 1000 --json tagName | ConvertFrom-Json | ForEach-Object { $_.tagName })
+          foreach ($line in git ls-remote --tags origin) { $tags += ($line -split "`t")[1] -replace '^refs/tags/', '' }
+          $stable = Get-NewerStable -Tags $tags -Base $env:BASE.Substring(1)
+          if ($stable) {
+            gh release delete $env:TAG --repo $env:GITHUB_REPOSITORY --yes
+            git push origin --delete "refs/tags/$env:TAG"
+            ("`nDropped the preview $env:TAG because v$stable came out while this run was building. The Back to " +
+              'previews step of that release, or the next merge, builds a new preview.') >> $env:GITHUB_STEP_SUMMARY
+            'skip=true' >> $env:GITHUB_OUTPUT
+          }
+          else {
+            'skip=false' >> $env:GITHUB_OUTPUT
+          }
+
       # vpk upload has no option for the release text. A preview is never the latest release, so the "Latest" badge
       # and the download link on the repo page stay on the stable release.
       - name: Release text and publish
-        if: steps.check.outputs.skip != 'true'
+        if: steps.check.outputs.skip != 'true' && steps.overtaken.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -171,7 +200,7 @@ jobs:
       # published previews, those installs would no longer see the stable release. Drafts are hidden from the app,
       # and their tags and files stay.
       - name: Keep 5 previews published
-        if: steps.check.outputs.skip != 'true'
+        if: steps.check.outputs.skip != 'true' && steps.overtaken.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

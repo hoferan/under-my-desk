@@ -138,6 +138,19 @@ function Get-CycleVersion {
     return $result
 }
 
+function Get-NewerStable {
+    # The highest stable version above $Base, or $null. Pass drafts and bare tags too: a stable run pushes its tag
+    # before it uploads the release.
+    param([string[]]$Tags, [Parameter(Mandatory)][string]$Base)
+    $result = $null
+    foreach ($tag in $Tags) {
+        if ($tag -notmatch '^v\d+\.\d+\.\d+$') { continue }
+        $version = $tag.Substring(1)
+        if ((Compare-SemVer -A $version -B ($result ?? $Base)) -gt 0) { $result = $version }
+    }
+    return $result
+}
+
 function Get-StableNotes {
     param([object[]]$Prs)
     $parts = @($Prs | Where-Object { $_.Notes -and -not $_.IsDependencyNote } | ForEach-Object { $_.Notes })
@@ -170,5 +183,5 @@ function Select-PreviewsToDelete {
 }
 
 Export-ModuleMember -Function Test-PrTitle, Get-NotesFromBody, ConvertTo-ReleasePr, Select-MergedPr,
-Get-NextStableVersion, Select-CyclePreviews, Get-CycleVersion, Get-StableNotes, Get-PreviewNotes, Compare-SemVer,
-Select-PreviewsToHide, Select-PreviewsToDelete
+Get-NextStableVersion, Select-CyclePreviews, Get-CycleVersion, Get-NewerStable, Get-StableNotes, Get-PreviewNotes,
+Compare-SemVer, Select-PreviewsToHide, Select-PreviewsToDelete

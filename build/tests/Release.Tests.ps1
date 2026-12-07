@@ -96,6 +96,11 @@ Assert-Equal (Get-CycleVersion -Version '1.1.1' -PreviewVersions @('1.1.1-next.5
 Assert-Equal (Get-CycleVersion -Version '1.2.0' -PreviewVersions @('1.1.1-next.5', '1.2.0-next.6')) '1.2.0' 'same core keeps it'
 Assert-Equal (Get-CycleVersion -Version '1.1.1' -PreviewVersions @()) '1.1.1' 'no previews keep it'
 
+# Get-NewerStable
+Assert-Equal (Get-NewerStable -Tags @('v1.0.9', 'v1.1.0', 'v1.1.2', 'v1.1.1', 'v1.2.0-next.6') -Base '1.1.0') '1.1.2' 'highest stable above the base'
+Assert-Equal (Get-NewerStable -Tags @('v1.1.0', 'v1.0.9', 'v1.2.0-next.6', 'v1.2.0-rc.1', 'v1.2.0^{}', 'nightly') -Base '1.1.0') $null 'only stable tags count'
+Assert-Equal (Get-NewerStable -Tags @() -Base '1.1.0') $null 'no tags'
+
 # Get-StableNotes
 $prs = @(
     (ConvertTo-ReleasePr -Pr ([pscustomobject]@{ Number = 1; Title = 'fix(deps): a'; Body = ''; Author = 'dependabot[bot]'; MergeCommitSha = 'a' })),

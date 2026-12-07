@@ -98,9 +98,9 @@ To fix notes, edit the description of the pull request and run Release again. Th
 
 If a run fails before the release is published, run it again. It works out the same version and deletes and rebuilds a leftover draft. If a tag for the version sits on another commit, the run says which one to delete. If the clean-up job fails after the release is out, use "Re-run failed jobs" on that run. Running the whole workflow again would stop before building, since the new release is now the base.
 
-A preview can come out while a run is building, from a merge that came in just before. If that preview has a higher version, for example `1.2.0-next.6` while the run builds `1.1.1`, the run stops before tagging. Run Release again. By default it releases that preview.
+A preview can come out while a run is building, from a merge that came in just before. If that preview has a higher version, for example `1.2.0-next.6` while the run builds `1.1.1`, the run stops before tagging. Run Release again. By default it releases that preview. A preview run checks the other way. If it finds a stable release above the one it counted from, such as `1.1.1` while it builds `1.2.0-next.6`, it deletes its draft and tag and stops before publishing. The release's Back to previews step, or the next merge, builds a new preview. The two checks leave a window of only a few seconds.
 
-If you cancel a run before its release is published, users get nothing: the release stays a draft until the run's last step makes it public. The run may already have pushed the version's tag. The next run on the same commit reuses it. If you cancel the clean-up job, re-run that job on its own.
+If you cancel a run before its release is published, users get nothing: the release stays a draft until the run's last step makes it public. The run may already have pushed the version's tag. The next run on the same commit reuses it. Until that release is out, preview runs find the tag and drop their builds. If you cancel the clean-up job, re-run that job on its own.
 
 ## Experimental features
 
