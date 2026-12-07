@@ -31,6 +31,11 @@ jobs:
           $props = (Select-Xml -Path Directory.Build.props -XPath '//Version').Node.InnerText
           if ($props -ne $env:VERSION) { throw "Tag ${{ github.ref_name }} does not match <Version>$props</Version> in Directory.Build.props" }
 
+      # The notes of this version go into the package, which the app shows before restarting into it, and become the
+      # text of the GitHub release. Fails before the build when CHANGELOG.md has no notes for the version.
+      - name: Release notes from the changelog
+        run: ./build/release-notes.ps1 -Version $env:VERSION -OutFile artifacts/release-notes.md
+
       - name: Build
         run: dotnet build UnderMyDesk.sln -c Release -warnaserror -p:Version=$env:VERSION
 
@@ -60,7 +65,7 @@ jobs:
       # Publishes self-contained win-x64 with LICENSE and the notice files next to the exe, then runs vpk pack with
       # the splash in build/splash.png (drawn by tools/icon/make_splash.py).
       - name: Publish and pack
-        run: ./build/pack.ps1 -Version $env:VERSION -KeepReleases
+        run: ./build/pack.ps1 -Version $env:VERSION -KeepReleases -ReleaseNotes artifacts/release-notes.md
 
       - name: Upload to GitHub Releases
         run: |
@@ -73,3 +78,9 @@ jobs:
             --releaseName "Under My Desk $env:VERSION" `
             --tag ${{ github.ref_name }} `
             $pre
+
+      # vpk upload has no option for the release text.
+      - name: Release text
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit ${{ github.ref_name }} --repo ${{ github.repository }} --notes-file artifacts/release-notes.md

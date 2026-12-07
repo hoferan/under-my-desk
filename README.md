@@ -67,20 +67,21 @@ This produces a single `UnderMyDesk.exe`, about 80 MB, under `src/UnderMyDesk.Ap
 ./build/pack.ps1
 ```
 
-The script publishes a self-contained build to `artifacts/publish/` (a folder of files rather than one exe, since Velopack builds its update deltas file by file) and packs it with [Velopack](https://velopack.io). It installs the `vpk` tool when it is missing, in the same version as the Velopack package the app uses. `artifacts/releases/` then holds `UnderMyDesk.App-win-Setup.exe`, the full update package, the portable `UnderMyDesk.App-win-Portable.zip` and the release feed. The version comes from `Directory.Build.props`; pass `-Version 1.2.0` to override it. Running that Setup.exe installs Under My Desk for your user.
+The script publishes a self-contained build to `artifacts/publish/` (a folder of files rather than one exe, since Velopack builds its update deltas file by file) and packs it with [Velopack](https://velopack.io). It installs the `vpk` tool when it is missing, in the same version as the Velopack package the app uses. `artifacts/releases/` then holds `UnderMyDesk.App-win-Setup.exe`, the full update package, the portable `UnderMyDesk.App-win-Portable.zip` and the release feed. The version comes from `Directory.Build.props`; pass `-Version 1.2.0` to override it. Pass `-ReleaseNotes <file>` to put release notes into the package; `build/release-notes.ps1` writes them from `CHANGELOG.md`. Running that Setup.exe installs Under My Desk for your user.
 
 While it installs, Setup shows `build/splash.png`. To redraw it, run `python tools/icon/make_splash.py`, which needs Pillow and the Segoe UI fonts.
 
 ## Releasing
 
-Under My Desk uses semantic versioning. To release:
+Under My Desk uses semantic versioning. Changes that people will notice go into [CHANGELOG.md](CHANGELOG.md) under `## Unreleased` as they are made. To release:
 
-1. Set `<Version>` in `Directory.Build.props` to the new version and commit.
-2. Tag the commit `vX.Y.Z` (for example `v1.2.0`) and push the tag.
+1. In `CHANGELOG.md`, rename `## Unreleased` to `## X.Y.Z (YYYY-MM-DD)` and add a new, empty `## Unreleased` above it.
+2. Set `<Version>` in `Directory.Build.props` to the new version and commit both files.
+3. Tag the commit `vX.Y.Z` (for example `v1.2.0`) and push the tag.
 
-The release workflow takes the version from the tag, builds and tests, packs the installer with a delta against the previous release and publishes the GitHub release "Under My Desk X.Y.Z". A tag with a suffix such as `v1.3.0-beta.1` becomes a pre-release, which installed apps ignore.
+The release workflow takes the version from the tag, builds and tests, packs the installer with a delta against the previous release and publishes the GitHub release "Under My Desk X.Y.Z". The version's section of the changelog becomes the text of the release. It also goes into the package, and the app shows it before restarting into the update. A tag with a suffix such as `v1.3.0-beta.1` becomes a pre-release, which installed apps ignore. It needs a section of its own, such as `## 1.3.0-beta.1 (2027-02-01)`.
 
-The workflow stops before building when the tag and `<Version>` differ. If a run fails after the GitHub release for the tag exists, delete that release on GitHub before you re-run the workflow.
+The workflow stops before building when the tag and `<Version>` differ, or when the changelog has no notes for the version. To check the notes before you tag, run `./build/release-notes.ps1 -Version X.Y.Z -OutFile artifacts/release-notes.md`. If a run fails after the GitHub release for the tag exists, delete that release on GitHub before you re-run the workflow.
 
 ## First run
 
