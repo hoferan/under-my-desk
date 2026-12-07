@@ -1,11 +1,25 @@
 name: Release
 
+# Publishes a stable release from a commit on main, by default the one of the newest published preview. Started by
+# hand with the Run workflow button. The version and the notes come from the pull requests merged since the last
+# stable release.
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit to release (SHA or tag). Leave empty for the newest preview.
+        type: string
+        required: false
 
+# Not "preview": GitHub keeps one waiting run per group, and a merge must not push a waiting release out.
+concurrency:
+  group: stable
+  cancel-in-progress: false
+
+# actions: write lets the clean-up job start a preview run. Tags pushed with GITHUB_TOKEN start no workflow.
 permissions:
   contents: write
+  actions: write
 
 jobs:
   release:
@@ -13,31 +27,127 @@ jobs:
     defaults:
       run:
         shell: pwsh
+    outputs:
+      version: ${{ steps.info.outputs.version }}
+      commit: ${{ steps.commit.outputs.sha }}
     steps:
+      - name: Releases come from main
+        if: github.ref != 'refs/heads/main'
+        run: throw "Run the release from main. This run is on $env:GITHUB_REF."
+
+      # The whole history and all tags: the notes come from every commit since the last stable release.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
 
-      - name: Version from tag
+      - name: Commit to release
+        id: commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_COMMIT: ${{ inputs.commit }}
         run: |
-          $version = '${{ github.ref_name }}'.Substring(1)
-          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "Tag ${{ github.ref_name }} is not vX.Y.Z" }
-          "VERSION=$version" >> $env:GITHUB_ENV
+          $PSNativeCommandUseErrorActionPreference = $true
+          Import-Module ./build/Release.psm1
+          if ($env:INPUT_COMMIT) {
+            # A leading letter or digit keeps the input from being read as a git option.
+            if ($env:INPUT_COMMIT -notmatch '^[0-9A-Za-z][0-9A-Za-z._/-]*$') { throw "'$env:INPUT_COMMIT' is not a commit SHA or a tag." }
+            $PSNativeCommandUseErrorActionPreference = $false
+            $commit = git rev-parse --verify --quiet "$env:INPUT_COMMIT^{commit}"
+            $PSNativeCommandUseErrorActionPreference = $true
+            if (-not $commit) { throw "Found no commit '$env:INPUT_COMMIT' in the repository." }
+          }
+          else {
+            $releases = @(gh release list --repo $env:GITHUB_REPOSITORY --limit 1000 --json tagName,isDraft,isPrerelease | ConvertFrom-Json)
+            $stable = @($releases | Where-Object { -not $_.isDraft -and -not $_.isPrerelease -and $_.tagName -match '^v\d+\.\d+\.\d+$' } |
+              ForEach-Object { $_.tagName.Substring(1) })
+            if ($stable.Count -eq 0) { throw 'No stable release found.' }
+            $base = $stable | Sort-Object -Property @{ Expression = { [version]$_ } } -Descending | Select-Object -First 1
+            $previews = [System.Collections.Generic.List[string]]::new()
+            foreach ($r in $releases) {
+              if (-not $r.isDraft -and $r.tagName -match '^v\d+\.\d+\.\d+-next\.\d+$') {
+                $version = $r.tagName.Substring(1)
+                if ((Compare-SemVer -A $version -B $base) -gt 0) { $previews.Add($version) }
+              }
+            }
+            if ($previews.Count -eq 0) { throw "No preview to release: no published preview above v$base. Pass a commit instead." }
+            $previews.Sort([Comparison[string]] { param($x, $y) Compare-SemVer -A $x -B $y })
+            $newest = $previews[$previews.Count - 1]
+            $commit = git rev-list -n 1 "refs/tags/v$newest"
+            "Releasing the commit of preview v$newest."
+          }
+          $PSNativeCommandUseErrorActionPreference = $false
+          git merge-base --is-ancestor $commit origin/main
+          $onMain = $LASTEXITCODE -eq 0
+          $PSNativeCommandUseErrorActionPreference = $true
+          if (-not $onMain) { throw "Commit $commit is not on main." }
+          "sha=$commit" >> $env:GITHUB_OUTPUT
+          "COMMIT=$commit" >> $env:GITHUB_ENV
+          exit 0
 
-      - name: Check the version in Directory.Build.props
+      - name: Version and notes
+        id: info
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./build/release-info.ps1 -Mode stable -Commit $env:COMMIT -Repo ${{ github.repository }} -OutDir artifacts
+
+      # The summary shows what this run releases: the version, the notes and the PRs without notes. Notes that were
+      # forgotten go into the PR description; then run the release again.
+      - name: Run summary
+        env:
+          VERSION: ${{ steps.info.outputs.version }}
+          TAG: ${{ steps.info.outputs.tag }}
+          BASE: ${{ steps.info.outputs.base }}
+          HAS_NOTES: ${{ steps.info.outputs.has_notes }}
         run: |
-          $props = (Select-Xml -Path Directory.Build.props -XPath '//Version').Node.InnerText
-          if ($props -ne $env:VERSION) { throw "Tag ${{ github.ref_name }} does not match <Version>$props</Version> in Directory.Build.props" }
+          $summary = Get-Content artifacts/release-summary.md -Raw
+          $summary >> $env:GITHUB_STEP_SUMMARY
+          "VERSION=$env:VERSION" >> $env:GITHUB_ENV
+          "TAG=$env:TAG" >> $env:GITHUB_ENV
+          if ($env:HAS_NOTES -ne 'true') {
+            $prs = @($summary -split "`n" | Where-Object { $_ -match '^- .*\(#\d+\)$' })
+            $list = if ($prs.Count -gt 0) { "`n" + ($prs -join "`n") } else { ' none.' }
+            throw "Nothing to release: no PR since $env:BASE has release notes. PRs found:$list"
+          }
 
-      # The notes of this version go into the package, which the app shows before restarting into it, and become the
-      # text of the GitHub release. Fails before the build when CHANGELOG.md has no notes for the version.
-      - name: Release notes from the changelog
-        run: ./build/release-notes.ps1 -Version $env:VERSION -OutFile artifacts/release-notes.md
+      # A re-run after a failure computes the same version and may find its own tag and draft from the first try.
+      - name: Check for an earlier run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $refs = @{}
+          foreach ($line in git ls-remote --tags origin) { $sha, $ref = $line -split "`t"; $refs[$ref] = $sha }
+          $tagged = $refs["refs/tags/$env:TAG^{}"] ?? $refs["refs/tags/$env:TAG"]
+          if ($tagged -and $tagged -ne $env:COMMIT) {
+            throw "Tag $env:TAG points at $tagged, not at $env:COMMIT. If that tag is a mistake, delete it with " +
+              "'git push origin :refs/tags/$env:TAG' and delete the release $env:TAG on GitHub if there is one, then run again."
+          }
+          $PSNativeCommandUseErrorActionPreference = $false
+          $view = gh release view $env:TAG --repo $env:GITHUB_REPOSITORY --json isDraft 2>&1 | ForEach-Object { "$_" }
+          $found = $LASTEXITCODE -eq 0
+          $PSNativeCommandUseErrorActionPreference = $true
+          if (-not $found -and ($view -join "`n") -notmatch 'release not found') { throw "gh release view $env:TAG failed: $view" }
+          if ($found -and -not ($view -join "`n" | ConvertFrom-Json).isDraft) { throw "$env:TAG is already published." }
+          # vpk upload refuses a tag that already has a release, so a leftover draft goes. The tag stays.
+          if ($found) {
+            gh release delete $env:TAG --repo $env:GITHUB_REPOSITORY --yes
+            "Deleted the draft $env:TAG left by an earlier run."
+          }
+          # gh release view fails for a missing release, and the step would end with its exit code.
+          exit 0
+
+      # The workflow and the release scripts come from main; the app is built from the commit being released.
+      - name: Check out the commit
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          git checkout --detach $env:COMMIT
 
       - name: Build
-        run: dotnet build UnderMyDesk.sln -c Release -warnaserror -p:Version=$env:VERSION
+        run: dotnet build UnderMyDesk.sln -c Release -warnaserror "-p:Version=$env:VERSION" "-p:ReleaseNotesFile=$((Resolve-Path artifacts/release-notes.md).Path)"
 
       - name: Test
         run: dotnet test UnderMyDesk.sln -c Release --no-build
@@ -58,29 +168,85 @@ jobs:
           $version = (Select-Xml -Path src/UnderMyDesk.App/UnderMyDesk.App.csproj -XPath "//PackageReference[@Include='Velopack']").Node.Version
           dotnet tool install --global vpk --version $version
 
-      # The previous release lets vpk build a delta package, so updates download only what changed.
+      # Without --pre: the delta is built against the previous stable release, which most installs are on.
       - name: Download previous release
         run: vpk download github --repoUrl ${{ github.server_url }}/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }} --outputDir artifacts/releases
 
-      # Publishes self-contained win-x64 with LICENSE and the notice files next to the exe, then runs vpk pack with
-      # the splash in build/splash.png (drawn by tools/icon/make_splash.py).
       - name: Publish and pack
         run: ./build/pack.ps1 -Version $env:VERSION -KeepReleases -ReleaseNotes artifacts/release-notes.md
 
+      - name: Tag
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $refs = @{}
+          foreach ($line in git ls-remote --tags origin) { $sha, $ref = $line -split "`t"; $refs[$ref] = $sha }
+          $tagged = $refs["refs/tags/$env:TAG^{}"] ?? $refs["refs/tags/$env:TAG"]
+          if (-not $tagged) {
+            git tag $env:TAG $env:COMMIT
+            git push origin "refs/tags/$env:TAG"
+          }
+          elseif ($tagged -ne $env:COMMIT) {
+            throw "Tag $env:TAG points at $tagged, not at $env:COMMIT."
+          }
+
       - name: Upload to GitHub Releases
         run: |
-          $pre = if ($env:VERSION.Contains('-')) { '--pre' } else { @() }
           vpk upload github `
             --repoUrl ${{ github.server_url }}/${{ github.repository }} `
             --token ${{ secrets.GITHUB_TOKEN }} `
             --outputDir artifacts/releases `
-            --publish `
             --releaseName "Under My Desk $env:VERSION" `
-            --tag ${{ github.ref_name }} `
-            $pre
+            --tag $env:TAG
 
       # vpk upload has no option for the release text.
-      - name: Release text
+      - name: Release text and publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release edit ${{ github.ref_name }} --repo ${{ github.repository }} --notes-file artifacts/release-notes.md
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          gh release edit $env:TAG --repo $env:GITHUB_REPOSITORY --notes-file artifacts/release-notes.md
+          gh release edit $env:TAG --repo $env:GITHUB_REPOSITORY --draft=false --latest
+
+  # A separate job, so a failure here can be re-run on its own with "Re-run failed jobs". Running the whole
+  # workflow again would stop at "Nothing to release", since the new release is now the base.
+  clean-up:
+    needs: release
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+      COMMIT: ${{ needs.release.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Preview installs move to the stable release on their next check, since 1.2.0 is newer than 1.2.0-next.7.
+      - name: Delete the previews it replaces
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          Import-Module ./build/Release.psm1
+          $previews = @(gh release list --repo $env:GITHUB_REPOSITORY --limit 1000 --json tagName,isPrerelease |
+            ConvertFrom-Json |
+            Where-Object { $_.isPrerelease -and $_.tagName -match '^v\d+\.\d+\.\d+-[0-9A-Za-z.-]+$' } |
+            ForEach-Object { $_.tagName.Substring(1) })
+          foreach ($version in Select-PreviewsToDelete -Previews $previews -Stable $env:VERSION) {
+            gh release delete "v$version" --repo $env:GITHUB_REPOSITORY --cleanup-tag --yes
+            "Deleted v$version and its tag."
+          }
+
+      # When an older preview was released on purpose, main holds changes the stable release lacks. A new preview
+      # brings them back to preview installs, which just moved to the stable release. Asks GitHub for main instead
+      # of the checkout, which holds main as it was when the run started.
+      - name: Back to previews
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $main = (git ls-remote origin refs/heads/main) -split "`t" | Select-Object -First 1
+          if ($main -ne $env:COMMIT) {
+            gh workflow run preview.yml --repo $env:GITHUB_REPOSITORY --ref main
+            "Started a preview build of main ($main)." >> $env:GITHUB_STEP_SUMMARY
+          }

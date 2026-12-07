@@ -4,16 +4,36 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    commit-message:
+      prefix: "ci(deps)"
     groups:
       actions:
         patterns: ["*"]
 
+  # NuGet comes as two entries because the commit prefix is set per entry. Updates to the app are fixes and get
+  # the "Updated the libraries the app uses." note in the next release; updates to the tests stay out of it.
   - package-ecosystem: nuget
-    directory: /
+    directories: ["/src/*"]
     schedule:
       interval: monthly
+    commit-message:
+      prefix: "fix(deps)"
     groups:
-      nuget:
+      app:
+        update-types: [minor, patch]
+    ignore:
+      # New majors are updated by hand, after reading what changed.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: nuget
+    directories: ["/tests/*"]
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "test(deps)"
+    groups:
+      tests:
         update-types: [minor, patch]
     ignore:
       # New majors are updated by hand, after reading what changed.
