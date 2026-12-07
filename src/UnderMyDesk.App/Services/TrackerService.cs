@@ -331,6 +331,18 @@ public sealed class TrackerService : ObservableObject, IAsyncDisposable
         SaveSettings();
     }
 
+    /// <summary>The version whose notes were opened, or whose "updated" bar was closed.</summary>
+    public string? NotesSeenVersion => Settings.NotesSeenVersion;
+
+    public void SetNotesSeenVersion(string version)
+    {
+        if (Settings.NotesSeenVersion == version)
+            return;
+        Settings.NotesSeenVersion = version;
+        SaveSettings();
+        OnPropertyChanged(nameof(NotesSeenVersion));
+    }
+
     public void SetOverlayPosition(PixelPoint pill)
     {
         if (Settings.OverlayPill == pill)

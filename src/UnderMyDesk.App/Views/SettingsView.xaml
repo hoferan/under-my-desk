@@ -5,16 +5,6 @@
              UseLayoutRounding="True">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="Vis" />
-        <Style x:Key="Link" TargetType="Hyperlink">
-            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
-            <Setter Property="Foreground" Value="{DynamicResource Accent}" />
-            <Setter Property="TextDecorations" Value="{x:Null}" />
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="TextDecorations" Value="Underline" />
-                </Trigger>
-            </Style.Triggers>
-        </Style>
         <Style x:Key="EditBox" TargetType="TextBox" BasedOn="{StaticResource TextField}">
             <Setter Property="Height" Value="28" />
         </Style>
@@ -459,7 +449,11 @@
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="&#xE71B;" Style="{StaticResource SettingIcon}" />
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                            <TextBlock FontSize="14">
+                            <TextBlock FontSize="14" TextWrapping="Wrap">
+                                <Hyperlink x:Name="WhatsNewLink" Style="{StaticResource Link}" Click="WhatsNewLink_Click">What's new</Hyperlink>
+                                <Run Text="   " />
+                                <Hyperlink x:Name="ReleaseNotesLink" Style="{StaticResource Link}" Click="ReleaseNotesLink_Click">Release notes</Hyperlink>
+                                <Run Text="   " />
                                 <Hyperlink Style="{StaticResource Link}" Click="SourceLink_Click">Source code on GitHub</Hyperlink>
                                 <Run Text="   " />
                                 <Hyperlink Style="{StaticResource Link}" Click="LicensesLink_Click">Licenses</Hyperlink>

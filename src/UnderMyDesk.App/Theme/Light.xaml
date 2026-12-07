@@ -27,6 +27,8 @@
     <SolidColorBrush x:Key="ScrollThumb" Color="#72000000" />
     <SolidColorBrush x:Key="CaptionHover" Color="#12000000" />
     <SolidColorBrush x:Key="CaptionPressed" Color="#22000000" />
+    <!-- Dims the window behind a dialog drawn inside it. -->
+    <SolidColorBrush x:Key="Scrim" Color="#4D000000" />
     <Color x:Key="ShadowColor">#29142826</Color>
     <!-- DropShadowEffect ignores the alpha of its colour, so the overlay sets this as its opacity. -->
     <sys:Double x:Key="ShadowOpacity">0.16</sys:Double>

@@ -75,32 +75,64 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <!-- A downloaded update, on every page until it is installed or closed for this version. -->
-                <Border x:Name="UpdateBar" Style="{StaticResource InlineBar}" Margin="0,0,0,20"
-                        Visibility="Collapsed" AutomationProperties.Name="Update ready">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="&#xE896;" FontFamily="{StaticResource IconFont}" FontSize="14"
-                                   Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                        <TextBlock x:Name="UpdateText" Grid.Column="1" TextWrapping="Wrap" VerticalAlignment="Center"
-                                   AutomationProperties.LiveSetting="Polite" />
-                        <Button x:Name="UpdateRestartButton" Grid.Column="2" Content="Restart now"
-                                Style="{StaticResource TextButton}" Click="UpdateRestart_Click" />
-                        <Button x:Name="UpdateCloseButton" Grid.Column="3" Style="{StaticResource IconButton}"
-                                Margin="6,0,0,0" Click="UpdateClose_Click"
-                                AutomationProperties.Name="Close" ToolTip="Close">
-                            <TextBlock Text="&#xE711;" FontFamily="{StaticResource IconFont}" FontSize="10" />
-                        </Button>
-                    </Grid>
-                </Border>
+                <StackPanel>
+                    <!-- After an update, until its notes were opened or the bar was closed. -->
+                    <Border x:Name="UpdatedBar" Style="{StaticResource InlineBar}" Margin="0,0,0,20"
+                            Visibility="Collapsed" AutomationProperties.Name="Updated">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="&#xE930;" FontFamily="{StaticResource IconFont}" FontSize="14"
+                                       Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <TextBlock x:Name="UpdatedText" Grid.Column="1" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <Button x:Name="UpdatedNotesButton" Grid.Column="2" Content="What's new"
+                                    Style="{StaticResource TextButton}" Click="UpdatedNotes_Click" />
+                            <Button x:Name="UpdatedCloseButton" Grid.Column="3" Style="{StaticResource IconButton}"
+                                    Margin="6,0,0,0" Click="UpdatedClose_Click"
+                                    AutomationProperties.Name="Close" ToolTip="Close">
+                                <TextBlock Text="&#xE711;" FontFamily="{StaticResource IconFont}" FontSize="10" />
+                            </Button>
+                        </Grid>
+                    </Border>
+
+                    <!-- A downloaded update, on every page until it is installed or closed for this version. -->
+                    <Border x:Name="UpdateBar" Style="{StaticResource InlineBar}" Margin="0,0,0,20"
+                            Visibility="Collapsed" AutomationProperties.Name="Update ready">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="&#xE896;" FontFamily="{StaticResource IconFont}" FontSize="14"
+                                       Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <TextBlock x:Name="UpdateText" Grid.Column="1" TextWrapping="Wrap" VerticalAlignment="Center"
+                                       AutomationProperties.LiveSetting="Polite" />
+                            <Button x:Name="UpdateNotesButton" Grid.Column="2" Content="What's new"
+                                    Style="{StaticResource TextButton}" Click="UpdateNotes_Click" />
+                            <Button x:Name="UpdateRestartButton" Grid.Column="3" Content="Restart now"
+                                    Style="{StaticResource TextButton}" Click="UpdateRestart_Click" />
+                            <Button x:Name="UpdateCloseButton" Grid.Column="4" Style="{StaticResource IconButton}"
+                                    Margin="6,0,0,0" Click="UpdateClose_Click"
+                                    AutomationProperties.Name="Close" ToolTip="Close">
+                                <TextBlock Text="&#xE711;" FontFamily="{StaticResource IconFont}" FontSize="10" />
+                            </Button>
+                        </Grid>
+                    </Border>
+                </StackPanel>
 
                 <ContentControl x:Name="SectionHost" Grid.Row="1" IsTabStop="False" />
             </Grid>
         </Border>
+
+        <!-- Over the menu and the content. The title bar stays free, so the window can still be moved and closed. -->
+        <local:WhatsNewView x:Name="WhatsNew" Grid.Row="1" Grid.ColumnSpan="2" Panel.ZIndex="2"
+                            Visibility="Collapsed" />
     </Grid>
 </Window>

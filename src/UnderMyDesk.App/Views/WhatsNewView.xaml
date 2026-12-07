@@ -1,0 +1,56 @@
+<UserControl x:Class="UnderMyDesk.App.Views.WhatsNewView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:theme="clr-namespace:UnderMyDesk.App.Theme"
+             UseLayoutRounding="True"
+             KeyboardNavigation.TabNavigation="Cycle"
+             KeyboardNavigation.ControlTabNavigation="Cycle"
+             KeyboardNavigation.DirectionalNavigation="Contained">
+    <Grid>
+        <!-- Dims the window and takes the clicks meant for it. -->
+        <Border x:Name="Backdrop" Background="{DynamicResource Scrim}" />
+
+        <Grid x:Name="Card" MaxWidth="560" Margin="24" VerticalAlignment="Center"
+              PreviewKeyDown="Card_PreviewKeyDown">
+            <!-- The shadow has a border of its own, so the effect doesn't blur the text. -->
+            <Border Background="{DynamicResource Surface}" CornerRadius="8">
+                <Border.Effect>
+                    <DropShadowEffect Color="{DynamicResource ShadowColor}" Opacity="{DynamicResource ShadowOpacity}"
+                                      BlurRadius="32" ShadowDepth="8" Direction="270" />
+                </Border.Effect>
+            </Border>
+            <Border Style="{StaticResource Card}">
+                <DockPanel Margin="24,18,12,20">
+                    <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="TitleText" FontFamily="{StaticResource DisplayFont}" FontSize="20"
+                                   FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        <Button x:Name="CloseButton" Grid.Column="1" Style="{StaticResource IconButton}"
+                                Margin="12,0,0,0" VerticalAlignment="Top" Click="Close_Click"
+                                AutomationProperties.Name="Close" ToolTip="Close">
+                            <TextBlock Text="&#xE711;" FontFamily="{StaticResource IconFont}" FontSize="12" />
+                        </Button>
+                    </Grid>
+
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right"
+                                Margin="0,20,12,0">
+                        <Button x:Name="RestartButton" Content="Restart now" Style="{StaticResource AccentButton}"
+                                Click="Restart_Click" />
+                        <Button x:Name="LaterButton" Content="Later" Style="{StaticResource OutlineButton}"
+                                Margin="8,0,0,0" Click="Close_Click" />
+                        <Button x:Name="DoneButton" Content="Close" Style="{StaticResource OutlineButton}"
+                                Click="Close_Click" />
+                    </StackPanel>
+
+                    <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False"
+                                  Padding="0,0,12,0">
+                        <StackPanel x:Name="Body" theme:FocusRoom.IsEnabled="True" />
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

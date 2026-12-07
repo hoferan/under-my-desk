@@ -32,4 +32,10 @@ public sealed class AppSettings
 
     /// <summary>True once the welcome screen was finished or skipped.</summary>
     public bool SetupDone { get; set; }
+
+    /// <summary>
+    /// The version whose notes were opened, or whose "updated" bar was closed. Null in settings from 1.0.0, which
+    /// had no notes.
+    /// </summary>
+    public string? NotesSeenVersion { get; set; }
 }

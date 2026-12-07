@@ -13,6 +13,24 @@ public static class AppInfo
     /// <summary>How to support another pad model.</summary>
     public const string AddingAPadUrl = RepoUrl + "/blob/main/docs/adding-a-pad.md";
 
+    /// <summary>The release notes of every version.</summary>
+    public const string ReleasesUrl = RepoUrl + "/releases";
+
+    /// <summary>The GitHub release of one version, such as "1.2.0".</summary>
+    public static string ReleaseUrl(string version) => $"{ReleasesUrl}/tag/v{version}";
+
+    /// <summary>CHANGELOG.md as it was when this version was built.</summary>
+    public static string Changelog => s_changelog.Value;
+
+    static readonly Lazy<string> s_changelog = new(() =>
+    {
+        using var stream = typeof(AppInfo).Assembly.GetManifestResourceStream("UnderMyDesk.CHANGELOG.md");
+        if (stream is null)
+            return "";
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    });
+
     /// <summary>The notices file shipped next to the exe.</summary>
     public static string NoticesPath => Path.Combine(AppContext.BaseDirectory, NoticesFile);
 
