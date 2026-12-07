@@ -28,7 +28,7 @@ Builds from source do not update themselves, and that includes the single-file e
 
 ### Preview builds
 
-Every change merged to `main` that touches the app gets a preview build, published as a pre-release on GitHub. Installs ignore previews unless you turn on Settings > About > Get preview builds. It is off by default, and previews may have bugs. With it on, the app installs a new build after every merge, before the change is released, and the version reads like `1.2.0-next.3`. The switch takes effect at the next update check.
+Every change merged to `main` that touches the app gets a preview build, published as a pre-release on GitHub. Installs ignore previews unless you turn on Settings > About > Get preview builds. It is off by default, and previews may have bugs. With it on, the app installs a new build after every merge, before the change is released, and the version reads like `1.2.0-next.3`. Turning it on checks for an update right away. Turning it off takes effect at the next check.
 
 Turning it off never downgrades. The app stays on its preview until a newer stable release comes out, then follows the stable releases again.
 
