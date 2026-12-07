@@ -39,6 +39,9 @@ public sealed partial class Updater : ObservableObject, IDisposable
 
     UpdateManager? _manager;
     bool _previews;
+    // Set when the feed changed during a check, so the finished check is followed by one on the new feed.
+    bool _feedChanged;
+    readonly Func<bool, UpdateManager> _createManager;
     DispatcherTimer? _timer;
     VelopackAsset? _pending;
     bool _restart;
@@ -52,14 +55,19 @@ public sealed partial class Updater : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(StatusText))]
     private string? _newVersion;
 
-    Updater(UpdateManager? manager)
+    Updater(UpdateManager? manager, Func<bool, UpdateManager>? createManager = null)
     {
         _manager = manager;
+        _createManager = createManager ?? (previews => new UpdateManager(new GithubSource(AppInfo.RepoUrl, null, prerelease: previews)));
         _state = manager is null ? UpdateState.NotInstalled : UpdateState.UpToDate;
     }
 
     /// <summary>An updater that does nothing, for dev runs and tests.</summary>
     public static Updater NotInstalled { get; } = new(null);
+
+    /// <summary>For tests: an updater with a manager that is not installed, and a stand-in for building the next one.</summary>
+    internal static Updater WithManagerForTests(UpdateManager manager, Func<bool, UpdateManager> createManager) =>
+        new(manager, createManager);
 
     /// <summary>For tests: reports <paramref name="version"/> as ready. Restarting does nothing, as nothing was downloaded.</summary>
     internal static Updater ReadyForTests(string version, string? notes = null) =>
@@ -95,11 +103,27 @@ public sealed partial class Updater : ObservableObject, IDisposable
         {
             if (_previews == value)
                 return;
-            _previews = value;
             if (_manager is null)
+            {
+                _previews = value;
                 return;
-            _manager = new UpdateManager(new GithubSource(AppInfo.RepoUrl, null, prerelease: value));
-            if (value && _timer is not null && CanCheck)
+            }
+            UpdateManager manager;
+            try
+            {
+                manager = _createManager(value);
+            }
+            catch (Exception ex)
+            {
+                // Keep the old feed and the old value, so the two still agree.
+                Log.Write($"switching the update feed failed: {ex.Message}");
+                return;
+            }
+            _previews = value;
+            _manager = manager;
+            if (_checking)
+                _feedChanged = true;
+            else if (value && _timer is not null && CanCheck)
                 _ = CheckAsync();
         }
     }
@@ -149,12 +173,14 @@ public sealed partial class Updater : ObservableObject, IDisposable
         if (_manager is null || _checking || !UpdatePlan.ShouldCheck(State))
             return;
         _checking = true;
+        // One manager for the whole check, so the update found on a feed is downloaded from the same feed.
+        var manager = _manager;
         var pending = _pending;
         try
         {
             if (pending is null)
                 State = UpdateState.Checking;
-            var update = await _manager.CheckForUpdatesAsync();
+            var update = await manager.CheckForUpdatesAsync();
             var found = update?.TargetFullRelease;
             var outcome = UpdatePlan.AfterCheck(found is not null, pending is not null,
                 found is not null && pending is not null && found.Version > pending.Version);
@@ -169,7 +195,7 @@ public sealed partial class Updater : ObservableObject, IDisposable
                 State = UpdateState.Downloading;
             }
             Log.Write($"downloading version {version}");
-            await _manager.DownloadUpdatesAsync(update!);
+            await manager.DownloadUpdatesAsync(update!);
             SetReady(found, announce: true);
         }
         catch (Exception ex)
@@ -182,6 +208,11 @@ public sealed partial class Updater : ObservableObject, IDisposable
         finally
         {
             _checking = false;
+            if (_feedChanged)
+            {
+                _feedChanged = false;
+                _ = CheckAsync();
+            }
         }
     }
 

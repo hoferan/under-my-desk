@@ -3,6 +3,9 @@ using FluentAssertions;
 using UnderMyDesk.App.Services;
 using UnderMyDesk.App.Settings;
 using UnderMyDesk.Core.Features;
+using Velopack;
+using Velopack.Locators;
+using Velopack.Sources;
 
 namespace UnderMyDesk.App.SmokeTests;
 
@@ -94,6 +97,19 @@ public class FeaturesTests
         {
             updater.Previews = false;
         }
+    }
+
+    [Fact]
+    public void A_feed_that_cannot_be_built_leaves_the_switch_as_it_was()
+    {
+        var locator = new TestVelopackLocator("UnderMyDeskTest", "1.0.0", Path.Combine(UiThread.DataFolder, "velopack"), null);
+        UpdateManager Build(bool previews) => new(new GithubSource(AppInfo.RepoUrl, null, previews), null, locator);
+        var updater = Updater.WithManagerForTests(Build(false), _ => throw new InvalidOperationException("no feed"));
+
+        var act = () => updater.Previews = true;
+
+        act.Should().NotThrow();
+        updater.Previews.Should().BeFalse();
     }
 
     static AppSettings LoadFile(string json)
