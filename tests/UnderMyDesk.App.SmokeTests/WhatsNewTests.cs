@@ -265,6 +265,13 @@ public class WhatsNewTests
         window.Close();
     });
 
+    [Theory]
+    [InlineData("1.2.0", "https://github.com/hoferan/under-my-desk/releases/tag/v1.2.0")]
+    [InlineData("1.2.0-next.3", "https://github.com/hoferan/under-my-desk/releases/tag/v1.2.0-next.3")]
+    [InlineData("0.0.0-dev", "https://github.com/hoferan/under-my-desk/releases")]
+    public void A_build_from_source_links_the_releases_page(string version, string url) =>
+        WhatsNewNotes.ForCurrent(version, "").ReleaseUrl.Should().Be(url);
+
     [Fact]
     public void ForCurrent_parses_the_notes_it_is_given()
     {

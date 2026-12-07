@@ -17,8 +17,14 @@ public static class AppInfo
     /// <summary>The release notes of every version.</summary>
     public const string ReleasesUrl = RepoUrl + "/releases";
 
-    /// <summary>The GitHub release of one version, such as "1.2.0".</summary>
-    public static string ReleaseUrl(string version) => $"{ReleasesUrl}/tag/v{version}";
+    /// <summary>
+    /// The GitHub release of one version, such as "1.2.0". A build from source, 0.0.0-dev, has no release of its
+    /// own and gets the releases page.
+    /// </summary>
+    public static string ReleaseUrl(string version) =>
+        version == "0.0.0" || version.StartsWith("0.0.0-", StringComparison.Ordinal)
+            ? ReleasesUrl
+            : $"{ReleasesUrl}/tag/v{version}";
 
     /// <summary>Opens the feedback form of GitHub with the title filled in for this feature.</summary>
     public static string FeedbackUrl(FeatureFlag flag) =>

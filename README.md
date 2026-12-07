@@ -90,15 +90,17 @@ Once a preview has been tried on a real pad, open Actions > Release > Run workfl
 1. works out the version and the notes, and lists both in the run summary, together with the pull requests that have no notes
 2. builds, tests and packs that commit, with a delta against the previous stable release
 3. publishes "Under My Desk X.Y.Z" as the latest release, with the notes as its text, and deletes the previews it replaces
-4. starts a new preview when `main` has moved on since the commit it released
+4. starts a new preview when the app changed on `main` since the commit it released
 
 The notes are the `## Release notes` sections of the merged pull requests since the last stable release, in merge order. A pull request without notes stays out. If none has notes, there is nothing to release and the run stops. The version starts from the last stable release. Any pull request with notes and a `!` in its title gives the next major version, otherwise a `feat` gives the next minor one, and otherwise it is a patch. Within a cycle the version never goes down: if a reverted `feat` would lower it, the version stays at the highest one a preview already used. [ADR 1](docs/adr/0001-previews-and-releases.md) has the reasons.
 
 To fix notes, edit the description of the pull request and run Release again. The run reads the descriptions when it starts.
 
-If a run fails before the release is published, run it again. It works out the same version and deletes and rebuilds a leftover draft. If a tag for the version sits on another commit, the run says which one to delete. If the clean-up job fails after the release is out, use "Re-run failed jobs" on that run. Running the whole workflow again would stop at "Nothing to release", since the new release is now the base.
+If a run fails before the release is published, run it again. It works out the same version and deletes and rebuilds a leftover draft. If a tag for the version sits on another commit, the run says which one to delete. If the clean-up job fails after the release is out, use "Re-run failed jobs" on that run. Running the whole workflow again would stop before building, since the new release is now the base.
 
-A cancelled run did nothing that counts. The release stays a draft, which nobody can see, until the run's last step makes it public. Run it again to build it afresh.
+A preview can come out while a run is building, from a merge that came in just before. If that preview has a higher version, for example `1.2.0-next.6` while the run builds `1.1.1`, the run stops before tagging. Run Release again. By default it releases that preview.
+
+If you cancel a run before its release is published, users get nothing: the release stays a draft until the run's last step makes it public. The run may already have pushed the version's tag. The next run on the same commit reuses it. If you cancel the clean-up job, re-run that job on its own.
 
 ## Experimental features
 
