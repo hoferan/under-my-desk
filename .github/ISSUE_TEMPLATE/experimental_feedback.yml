@@ -1,0 +1,30 @@
+name: Feedback on an experimental feature
+description: You tried a feature from Settings > Experimental.
+labels: [experimental]
+body:
+  - type: input
+    id: feature
+    attributes:
+      label: Feature
+      description: The name shown in Settings > Experimental.
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What you tried
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: What worked, what didn't, and what you expected.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Under My Desk version
+      description: Settings > About shows it.
+      placeholder: "1.0.0"

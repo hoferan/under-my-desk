@@ -31,6 +31,7 @@ public partial class MainWindow : Window
 
     readonly TrackerService _tracker;
     readonly Updater _updater;
+    readonly Features? _features;
     TodayView? _today;
     HistoryView? _history;
     SettingsView? _settings;
@@ -38,10 +39,11 @@ public partial class MainWindow : Window
     bool _paneOpen;
     WindowState _stateBeforeMinimized = WindowState.Normal;
 
-    public MainWindow(TrackerService tracker, Updater updater)
+    public MainWindow(TrackerService tracker, Updater updater, Features? features = null)
     {
         _tracker = tracker;
         _updater = updater;
+        _features = features;
         InitializeComponent();
         if (Theme.WindowFrame.Apply(this, CaptionButtons))
             TitleBar.Visibility = Visibility.Visible;
@@ -319,7 +321,7 @@ public partial class MainWindow : Window
 
     SettingsView NewSettingsView()
     {
-        var view = new SettingsView(_tracker, _updater);
+        var view = new SettingsView(_tracker, _updater, _features);
         view.WhatsNewRequested += ShowCurrentNotes;
         return view;
     }

@@ -185,7 +185,7 @@ public partial class App : Application
             return;
         if (_mainWindow is null)
         {
-            _mainWindow = new MainWindow(_tracker, Updater);
+            _mainWindow = new MainWindow(_tracker, Updater, Features);
             _mainWindow.ClosedToTray += () => _toasts?.ShowTrayHint();
         }
         if (section is not null)
