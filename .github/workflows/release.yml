@@ -36,11 +36,11 @@ jobs:
         run: throw "Run the release from main. This run is on $env:GITHUB_REF."
 
       # The whole history and all tags: the notes come from every commit since the last stable release.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
@@ -242,7 +242,7 @@ jobs:
       COMMIT: ${{ needs.release.outputs.commit }}
     steps:
       # The whole history, so the last step can compare the released commit with main.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
