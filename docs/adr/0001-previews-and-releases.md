@@ -49,4 +49,4 @@ We take option 2.
 - Forgetting the notes is caught when the maintainer presses Release. The run summary lists the pull requests without notes, and fixing the description fixes the release, because the run reads the descriptions when it starts.
 - `vpk download` runs without a token on purpose. A token makes GitHub list drafts, and Velopack reads only the 10 newest releases, so drafts would crowd out the stable release it looks for. The cap of 5 published previews keeps that window clear.
 - Turning previews off never downgrades. The install stays on its preview until a newer stable release comes out.
-- The workflows push only `v*` tags, so the tag ruleset must let GitHub Actions create them and delete preview tags.
+- The workflows push only `v*` tags, so the tag ruleset must let GitHub Actions create them and delete preview tags. GitHub doesn't accept GitHub Actions as a bypass actor on a personal repository, so the "release tags" ruleset leaves out `v*-next.*` and no longer has the creation rule. Anyone with write access can create a `v*` tag. Once a stable tag exists, nobody but an admin can move or delete it.
