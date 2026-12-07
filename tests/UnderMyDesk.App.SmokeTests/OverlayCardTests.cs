@@ -105,7 +105,8 @@ public class OverlayCardTests
         overlay.Details.Visibility.Should().Be(Visibility.Visible);
 
         model.IsExpanded = false;
-        UiThread.WaitUntil(() => overlay.Details.Visibility == Visibility.Collapsed);
+        // The height settles in the layout pass after the details collapse.
+        UiThread.WaitUntil(() => overlay.Details.Visibility == Visibility.Collapsed && overlay.Card.ActualHeight == 56);
         overlay.Card.ActualHeight.Should().Be(56);
         overlay.Details.Visibility.Should().Be(Visibility.Collapsed, "closed details leave the automation tree");
         overlay.Close();

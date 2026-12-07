@@ -192,13 +192,15 @@ public class NarrowLayoutTests
     [InlineData("Settings", 760)]
     [InlineData("Settings", 1040)]
     [InlineData("Settings", 1600)]
-    [InlineData("Settings", 2200)]
-    [InlineData("Today", 2200)]
-    [InlineData("History", 2200)]
+    [InlineData("Settings", 1800)]
+    [InlineData("Today", 1800)]
+    [InlineData("History", 1800)]
     public void The_page_column_grows_up_to_its_maximum_and_then_stays_centred(string section, double width) =>
         UiThread.Run(() =>
         {
             UiThread.UseTheme("Light");
+            // Windows keeps a window narrower than the screen. CI sets its screen to 1920 x 1080 for this test.
+            SystemParameters.PrimaryScreenWidth.Should().BeGreaterThanOrEqualTo(width, "the window must fit on the screen");
             var window = Show(UiThread.Tracker(), width);
             window.ShowSection(section);
             window.UpdateLayout();
