@@ -114,10 +114,11 @@ jobs:
           dotnet tool install --global vpk --version $version
 
       # The newest release of any kind, previews included, so vpk can build a delta from the build that preview
-      # installs are on.
+      # installs are on. Anonymous, like the app: with a token GitHub also lists drafts, and those would count
+      # toward the 10 releases Velopack reads.
       - name: Download previous release
         if: steps.check.outputs.skip != 'true'
-        run: vpk download github --repoUrl ${{ github.server_url }}/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }} --outputDir artifacts/releases --pre
+        run: vpk download github --repoUrl ${{ github.server_url }}/${{ github.repository }} --outputDir artifacts/releases --pre
 
       - name: Publish and pack
         if: steps.check.outputs.skip != 'true'
