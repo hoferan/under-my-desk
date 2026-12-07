@@ -24,8 +24,9 @@ For anything bigger than a small fix, open an issue first, so we can agree on th
 
    The smoke tests are not in the solution. They open real WPF windows and the overlay on your screen for about a minute.
 3. Add tests for what you change. Logic goes into `UnderMyDesk.Core` with unit tests where it can. The views get smoke tests.
-4. Write commit messages in the [Conventional Commits](https://www.conventionalcommits.org/) form, for example `fix(app): keep the overlay inside the screen`.
-5. Open the pull request against `main` and fill in the template. CI runs the same build and tests on Windows.
+4. If people who use the app will notice your change, add a line under `## Unreleased` in [CHANGELOG.md](CHANGELOG.md). See [The changelog](#the-changelog).
+5. Write commit messages in the [Conventional Commits](https://www.conventionalcommits.org/) form, for example `fix(app): keep the overlay inside the screen`.
+6. Open the pull request against `main` and fill in the template. CI runs the same build and tests on Windows.
 
 The maintainer squashes each pull request into one commit when merging it.
 
@@ -34,6 +35,15 @@ The maintainer squashes each pull request into one commit when merging it.
 - Follow the style of the code around your change. The build treats warnings as errors.
 - Text in the app is short, plain English. Units come after the value ("1.28 km"). Look at the existing views for the tone.
 - The app follows the Windows light and dark mode. Check new views in both, and at the smallest window width of 760 px.
+
+### The changelog
+
+Write for someone who walks on a pad: what they can do now, or what works again. The app shows these notes in What's new, so keep to the Markdown it understands:
+
+- `### ` subheadings, paragraphs and `- ` bullets, one level deep
+- `**bold**`, `` `code` `` and links to `https://` addresses
+
+Anything else shows as plain text.
 
 ### Adding a pad
 
