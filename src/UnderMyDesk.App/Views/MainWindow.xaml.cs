@@ -130,8 +130,8 @@ public partial class MainWindow : Window
 
     void UpdatedClose_Click(object sender, RoutedEventArgs e) => _tracker.SetNotesSeenVersion(AppInfo.Version);
 
-    /// <summary>What's new for the version that runs, from the changelog built into the app.</summary>
-    public void ShowCurrentNotes() => ShowWhatsNew(WhatsNewNotes.ForCurrent(AppInfo.Version, AppInfo.Changelog));
+    /// <summary>What's new for the version that runs, from the notes built into the app.</summary>
+    public void ShowCurrentNotes() => ShowWhatsNew(WhatsNewNotes.ForCurrent(AppInfo.Version, AppInfo.ReleaseNotes));
 
     // Where the focus was before What's new opened, to put it back when it closes.
     IInputElement? _focusBeforeWhatsNew;

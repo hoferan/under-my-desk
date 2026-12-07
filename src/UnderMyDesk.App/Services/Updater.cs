@@ -65,7 +65,7 @@ public sealed partial class Updater : ObservableObject, IDisposable
         new(null) { PendingNotes = notes, NewVersion = version, State = UpdateState.Ready };
 
     /// <summary>
-    /// The Markdown notes that came with the downloaded update, from its section in CHANGELOG.md. Null when it has
+    /// The Markdown notes that came with the downloaded update, written by the release build. Null when it has
     /// none, as packages up to 1.0.0 do.
     /// </summary>
     public string? PendingNotes { get; private set; }

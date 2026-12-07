@@ -19,12 +19,12 @@ public static class AppInfo
     /// <summary>The GitHub release of one version, such as "1.2.0".</summary>
     public static string ReleaseUrl(string version) => $"{ReleasesUrl}/tag/v{version}";
 
-    /// <summary>CHANGELOG.md as it was when this version was built.</summary>
-    public static string Changelog => s_changelog.Value;
+    /// <summary>The notes of this version, as the build embedded them. Empty for builds without notes.</summary>
+    public static string ReleaseNotes => s_releaseNotes.Value;
 
-    static readonly Lazy<string> s_changelog = new(() =>
+    static readonly Lazy<string> s_releaseNotes = new(() =>
     {
-        using var stream = typeof(AppInfo).Assembly.GetManifestResourceStream("UnderMyDesk.CHANGELOG.md");
+        using var stream = typeof(AppInfo).Assembly.GetManifestResourceStream("UnderMyDesk.ReleaseNotes.md");
         if (stream is null)
             return "";
         using var reader = new StreamReader(stream);

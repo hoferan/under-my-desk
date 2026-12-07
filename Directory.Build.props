@@ -1,7 +1,7 @@
 <Project>
 
   <PropertyGroup>
-    <Version>1.1.0</Version>
+    <Version>0.0.0-dev</Version>
     <Authors>André Hofer</Authors>
     <Company>André Hofer</Company>
     <Product>Under My Desk</Product>
