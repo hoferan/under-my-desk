@@ -114,6 +114,30 @@ public class ExperimentalSettingsTests
 
     [Theory]
     [MemberData(nameof(XamlSmokeTests.Themes), MemberType = typeof(XamlSmokeTests))]
+    public void A_locked_switch_is_dimmed_and_has_no_hand_cursor(string theme) => UiThread.Run(() =>
+    {
+        var view = Show(theme, "1.2.0", out _, out var features);
+        var box = Descendants<CheckBox>(view.ExperimentalList).Single();
+        box.Opacity.Should().Be(1);
+        box.Cursor.Should().Be(System.Windows.Input.Cursors.Hand);
+
+        features.SetAll(true);
+        UiThread.Layout(view);
+
+        box.IsEnabled.Should().BeFalse();
+        box.Opacity.Should().BeLessThan(1);
+        box.Cursor.Should().Be(System.Windows.Input.Cursors.Arrow);
+        view.ExperimentalAllBox.Opacity.Should().Be(1);
+
+        features.SetAll(false);
+        UiThread.Layout(view);
+        box.Opacity.Should().Be(1);
+        box.Cursor.Should().Be(System.Windows.Input.Cursors.Hand);
+        view.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent));
+    });
+
+    [Theory]
+    [MemberData(nameof(XamlSmokeTests.Themes), MemberType = typeof(XamlSmokeTests))]
     public void A_row_switch_is_saved(string theme) => UiThread.Run(() =>
     {
         var view = Show(theme, "1.2.0", out var tracker, out var features);
