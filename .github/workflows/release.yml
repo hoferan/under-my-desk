@@ -37,6 +37,13 @@ jobs:
       - name: Test
         run: dotnet test UnderMyDesk.sln -c Release --no-build
 
+      # The runner's screen is 1024 x 768. The smoke tests open windows up to 1800 px wide.
+      - name: Screen resolution
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+
       - name: Smoke tests
         run: dotnet test tests/UnderMyDesk.App.SmokeTests -c Release
 

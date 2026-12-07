@@ -12,7 +12,15 @@ namespace UnderMyDesk.App.SmokeTests;
 /// <summary>The main window opens where it was last time.</summary>
 public class WindowPlacementTests
 {
-    static readonly Rect Moved = new(200, 150, 900, 650);
+    // Fits on a 1024 x 768 screen, as on the CI machines, so the app has no reason to move it.
+    static Rect Moved
+    {
+        get
+        {
+            var work = SystemParameters.WorkArea;
+            return new Rect(work.Left + 60, work.Top + 40, 800, 640);
+        }
+    }
 
     static MainWindow Open(TrackerService tracker)
     {
@@ -42,9 +50,10 @@ public class WindowPlacementTests
 
     static Rect Centred()
     {
+        // On a screen smaller than the default size, the window is as large as the work area.
         var work = SystemParameters.WorkArea;
-        return new Rect(work.Left + (work.Width - MainWindow.DefaultWidth) / 2,
-            work.Top + (work.Height - MainWindow.DefaultHeight) / 2, MainWindow.DefaultWidth, MainWindow.DefaultHeight);
+        var (width, height) = (Math.Min(MainWindow.DefaultWidth, work.Width), Math.Min(MainWindow.DefaultHeight, work.Height));
+        return new Rect(work.Left + (work.Width - width) / 2, work.Top + (work.Height - height) / 2, width, height);
     }
 
     [Theory]
