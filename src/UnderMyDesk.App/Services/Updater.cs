@@ -37,7 +37,8 @@ public sealed partial class Updater : ObservableObject, IDisposable
     /// <summary>Passed to the app when it restarts after installing an update at start.</summary>
     public const string RestartedForUpdateArg = "--updated";
 
-    readonly UpdateManager? _manager;
+    UpdateManager? _manager;
+    bool _previews;
     DispatcherTimer? _timer;
     VelopackAsset? _pending;
     bool _restart;
@@ -81,6 +82,27 @@ public sealed partial class Updater : ObservableObject, IDisposable
     public bool CanCheck => State is UpdateState.UpToDate or UpdateState.Failed;
 
     public bool IsReady => State == UpdateState.Ready;
+
+    /// <summary>
+    /// Whether pre-releases count as updates. Changing it points the updater at the other feed; a downloaded update
+    /// stays pending. Velopack never offers a version below the installed one, so turning it off does not downgrade.
+    /// Turning it on after <see cref="Start"/> checks right away, so the user does not wait up to 12 hours.
+    /// </summary>
+    public bool Previews
+    {
+        get => _previews;
+        set
+        {
+            if (_previews == value)
+                return;
+            _previews = value;
+            if (_manager is null)
+                return;
+            _manager = new UpdateManager(new GithubSource(AppInfo.RepoUrl, null, prerelease: value));
+            if (value && _timer is not null && CanCheck)
+                _ = CheckAsync();
+        }
+    }
 
     public static Updater ForThisApp()
     {

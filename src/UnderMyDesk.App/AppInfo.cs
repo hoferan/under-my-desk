@@ -1,5 +1,6 @@
 using System.IO;
 using System.Reflection;
+using UnderMyDesk.Core.Features;
 
 namespace UnderMyDesk.App;
 
@@ -18,6 +19,10 @@ public static class AppInfo
 
     /// <summary>The GitHub release of one version, such as "1.2.0".</summary>
     public static string ReleaseUrl(string version) => $"{ReleasesUrl}/tag/v{version}";
+
+    /// <summary>Opens the feedback form of GitHub with the title filled in for this feature.</summary>
+    public static string FeedbackUrl(FeatureFlag flag) =>
+        $"{RepoUrl}/issues/new?template=experimental_feedback.yml&title={Uri.EscapeDataString($"Feedback: {flag.Title}")}";
 
     /// <summary>The notes of this version, as the build embedded them. Empty for builds without notes.</summary>
     public static string ReleaseNotes => s_releaseNotes.Value;

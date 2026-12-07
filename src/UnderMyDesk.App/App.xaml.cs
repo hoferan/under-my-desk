@@ -6,6 +6,7 @@ using UnderMyDesk.App.Settings;
 using UnderMyDesk.App.Theme;
 using UnderMyDesk.App.ViewModels;
 using UnderMyDesk.App.Views;
+using UnderMyDesk.Core.Features;
 using UnderMyDesk.Core.Notes;
 using UnderMyDesk.Core.Setup;
 using UnderMyDesk.Data;
@@ -31,6 +32,9 @@ public partial class App : Application
 
     /// <summary>Replaced at startup when the app runs from a Velopack install.</summary>
     public static Updater Updater { get; internal set; } = Updater.NotInstalled;
+
+    /// <summary>The experimental feature switches. Set at startup, before any window opens.</summary>
+    public static Features Features { get; internal set; } = null!;
 
     /// <summary>True once <see cref="Quit"/> was called, so the main window closes instead of hiding.</summary>
     public static bool IsShuttingDown { get; private set; }
@@ -126,8 +130,11 @@ public partial class App : Application
                 theme.Mode = tracker.Theme;
         };
         _tracker.Start();
+        Features = new Features(tracker, FeatureFlags.All, AppInfo.Version);
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+        // Set here, not at creation: the pending update is installed before the settings are read.
+        Updater.Previews = settings.PreviewBuilds;
         Updater.Start();
         _toasts = new Toasts(_tracker, Updater);
         _tray = new TrayIcon(_tracker, Updater);

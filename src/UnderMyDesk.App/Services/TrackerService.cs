@@ -323,6 +323,28 @@ public sealed class TrackerService : ObservableObject, IAsyncDisposable
         SaveSettings();
     }
 
+    public void SetPreviewBuilds(bool on)
+    {
+        if (Settings.PreviewBuilds == on)
+            return;
+        Settings.PreviewBuilds = on;
+        SaveSettings();
+    }
+
+    public void SetExperimentalAll(bool on)
+    {
+        if (Settings.ExperimentalAll == on)
+            return;
+        Settings.ExperimentalAll = on;
+        SaveSettings();
+    }
+
+    public void SetExperimentalOn(IReadOnlyList<string> ids)
+    {
+        Settings.ExperimentalOn = ids;
+        SaveSettings();
+    }
+
     public void SetOpenWindowOnStart(bool on)
     {
         if (Settings.OpenWindowOnStart == on)
