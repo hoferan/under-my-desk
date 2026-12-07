@@ -4,6 +4,8 @@ What changed in each release of Under My Desk, newest first.
 
 ## Unreleased
 
+## 1.1.0 (2026-12-07)
+
 - When an update is ready, the bar at the top of the window has a **What's new** button, so you can see what it brings before you restart. After an update, the window offers the notes once.
 - Settings > About links to What's new for the version you run and to the release notes of all versions.
 
