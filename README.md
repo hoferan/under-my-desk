@@ -26,6 +26,12 @@ The installed app, like the portable copy, looks for a new release on GitHub 30 
 
 Builds from source do not update themselves, and that includes the single-file exe below.
 
+### Preview builds
+
+Every change merged to `main` that touches the app gets a preview build, published as a pre-release on GitHub. Installs ignore previews unless you turn on Settings > About > Get preview builds. It is off by default, and previews may have bugs. With it on, the app installs a new build after every merge, before the change is released, and the version reads like `1.2.0-next.3`. The switch takes effect at the next update check.
+
+Turning it off never downgrades. The app stays on its preview until a newer stable release comes out, then follows the stable releases again.
+
 ## Supported devices
 
 Tested with a UREVO SpaceWalk E3S (model URTM028). Under My Desk speaks the protocol of UREVO pads on the FFF0 Bluetooth service, described in [docs/protocols/fff0.md](docs/protocols/fff0.md). Other UREVO pads that use the same protocol will likely work, but none of them have been tried. The picker may also list pads from other makers. If Under My Desk can't read a pad, Settings says so.
@@ -44,6 +50,8 @@ To add a pad model or a whole protocol, see [docs/adding-a-pad.md](docs/adding-a
 dotnet build UnderMyDesk.sln
 dotnet test
 ```
+
+A build from source reports the version `0.0.0-dev`. The real versions come from the release workflows.
 
 The solution tests cover Core and Data and run on any OS. The WPF smoke tests live in a separate project outside the solution and need Windows:
 
@@ -67,21 +75,34 @@ This produces a single `UnderMyDesk.exe`, about 80 MB, under `src/UnderMyDesk.Ap
 ./build/pack.ps1
 ```
 
-The script publishes a self-contained build to `artifacts/publish/` (a folder of files rather than one exe, since Velopack builds its update deltas file by file) and packs it with [Velopack](https://velopack.io). It installs the `vpk` tool when it is missing, in the same version as the Velopack package the app uses. `artifacts/releases/` then holds `UnderMyDesk.App-win-Setup.exe`, the full update package, the portable `UnderMyDesk.App-win-Portable.zip` and the release feed. The version comes from `Directory.Build.props`; pass `-Version 1.2.0` to override it. Pass `-ReleaseNotes <file>` to put release notes into the package; `build/release-notes.ps1` writes them from `CHANGELOG.md`. Running that Setup.exe installs Under My Desk for your user.
+The script publishes a self-contained build to `artifacts/publish/` (a folder of files rather than one exe, since Velopack builds its update deltas file by file) and packs it with [Velopack](https://velopack.io). It installs the `vpk` tool when it is missing, in the same version as the Velopack package the app uses. `artifacts/releases/` then holds `UnderMyDesk.App-win-Setup.exe`, the full update package, the portable `UnderMyDesk.App-win-Portable.zip` and the release feed. `-Version` is required, for example `./build/pack.ps1 -Version 1.2.0`, since `Directory.Build.props` only holds `0.0.0-dev`. Pass `-ReleaseNotes <file>` with a Markdown file to put release notes into the package and the app. Running that Setup.exe installs Under My Desk for your user.
 
 While it installs, Setup shows `build/splash.png`. To redraw it, run `python tools/icon/make_splash.py`, which needs Pillow and the Segoe UI fonts.
 
 ## Releasing
 
-Under My Desk uses semantic versioning. Changes that people will notice go into [CHANGELOG.md](CHANGELOG.md) under `## Unreleased` as they are made. To release:
+Under My Desk uses semantic versioning. Nobody edits a version or a changelog by hand: the version and the notes come from the pull requests that were merged.
 
-1. In `CHANGELOG.md`, rename `## Unreleased` to `## X.Y.Z (YYYY-MM-DD)` and add a new, empty `## Unreleased` above it.
-2. Set `<Version>` in `Directory.Build.props` to the new version and commit both files.
-3. Tag the commit `vX.Y.Z` (for example `v1.2.0`) and push the tag.
+Each merge to `main` that changes the app builds a preview, such as `1.2.0-next.3`, and publishes it as a GitHub pre-release. The five newest stay published. Older ones go back to drafts, which only the maintainer can see. Installs that turned on Get preview builds pick the new one up.
 
-The release workflow takes the version from the tag, builds and tests, packs the installer with a delta against the previous release and publishes the GitHub release "Under My Desk X.Y.Z". The version's section of the changelog becomes the text of the release. It also goes into the package, and the app shows it before restarting into the update. A tag with a suffix such as `v1.3.0-beta.1` becomes a pre-release, which installed apps ignore. It needs a section of its own, such as `## 1.3.0-beta.1 (2027-02-01)`.
+Once a preview has been tried on a real pad, open Actions > Release > Run workflow on GitHub. By default it releases the commit of the newest published preview. To release an earlier one, paste its commit into the `commit` field. The run:
 
-The workflow stops before building when the tag and `<Version>` differ, or when the changelog has no notes for the version. To check the notes before you tag, run `./build/release-notes.ps1 -Version X.Y.Z -OutFile artifacts/release-notes.md`. If a run fails after the GitHub release for the tag exists, delete that release on GitHub before you re-run the workflow.
+1. works out the version and the notes, and lists both in the run summary, together with the pull requests that have no notes
+2. builds, tests and packs that commit, with a delta against the previous stable release
+3. publishes "Under My Desk X.Y.Z" as the latest release, with the notes as its text, and deletes the previews it replaces
+4. starts a new preview when `main` has moved on since the commit it released
+
+The notes are the `## Release notes` sections of the merged pull requests since the last stable release, in merge order. A pull request without notes stays out. If none has notes, there is nothing to release and the run stops. The version starts from the last stable release. Any pull request with notes and a `!` in its title gives the next major version, otherwise a `feat` gives the next minor one, and otherwise it is a patch. Within a cycle the version never goes down: if a reverted `feat` would lower it, the version stays at the highest one a preview already used. [ADR 1](docs/adr/0001-previews-and-releases.md) has the reasons.
+
+To fix notes, edit the description of the pull request and run Release again. The run reads the descriptions when it starts.
+
+If a run fails before the release is published, run it again. It works out the same version and deletes and rebuilds a leftover draft. If a tag for the version sits on another commit, the run says which one to delete. If the clean-up job fails after the release is out, use "Re-run failed jobs" on that run. Running the whole workflow again would stop at "Nothing to release", since the new release is now the base.
+
+A cancelled run did nothing that counts. The release stays a draft, which nobody can see, until the run's last step makes it public. Run it again to build it afresh.
+
+## Experimental features
+
+Features that aren't finished land on `main` behind a flag. Settings > Experimental lists them, with a switch for each and one to turn them all on. The group is hidden when there is nothing to list. A flag in development shows only in previews and builds from source. An experimental one shows in every build. All of them are off until you turn them on, and each has a link to share feedback. [CONTRIBUTING.md](CONTRIBUTING.md#feature-flags) explains how to add one.
 
 ## First run
 
