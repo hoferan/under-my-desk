@@ -48,6 +48,7 @@ public static class SettingsStore
             // A hand-edited file can list a pad twice; the first entry wins.
             settings.Pads = settings.Pads.DistinctBy(p => p.Address).ToArray();
             settings.Units ??= new AppSettings().Units;
+            settings.ExperimentalOn ??= [];
             return settings;
         }
         catch (JsonException ex)

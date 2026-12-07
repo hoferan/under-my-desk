@@ -1,5 +1,3 @@
-using System.Text.RegularExpressions;
-using System.Xml.Linq;
 using FluentAssertions;
 using UnderMyDesk.Core.Notes;
 
@@ -7,78 +5,9 @@ namespace UnderMyDesk.Core.Tests.Notes;
 
 public class ChangelogTests
 {
-    const string Sample = """
-        # Changelog
-
-        What changed in each release.
-
-        ## Unreleased
-
-        - Something new.
-
-        ## 1.0.10 (2027-03-01)
-
-        Tenth patch.
-
-        ## 1.0.1 (2027-01-10)
-
-        ### Fixed
-
-        - First patch.
-        - Another fix.
-
-        ## 1.0.0 (2026-12-07)
-
-        The first release.
-        """;
-
     static NoteInline Text(string text) => new(InlineKind.Text, text);
 
     static NoteBlock Paragraph(params NoteInline[] inlines) => new(BlockKind.Paragraph, inlines);
-
-    [Fact]
-    public void Finds_the_first_section() =>
-        Changelog.Section(Sample, "Unreleased").Should().Be("- Something new.");
-
-    [Fact]
-    public void Finds_a_section_in_the_middle() =>
-        Changelog.Section(Sample, "1.0.1").Should().Be("### Fixed\n\n- First patch.\n- Another fix.");
-
-    [Fact]
-    public void Finds_the_last_section() =>
-        Changelog.Section(Sample, "1.0.0").Should().Be("The first release.");
-
-    [Fact]
-    public void A_version_does_not_match_a_longer_one_that_starts_with_it()
-    {
-        Changelog.Section(Sample, "1.0.10").Should().Be("Tenth patch.");
-        Changelog.Section(Sample, "1.0").Should().BeNull();
-        Changelog.Section(Sample, "1.0.1").Should().NotContain("Tenth");
-    }
-
-    [Fact]
-    public void A_missing_version_has_no_section() =>
-        Changelog.Section(Sample, "2.0.0").Should().BeNull();
-
-    [Fact]
-    public void Unreleased_matches_in_any_case() =>
-        Changelog.Section(Sample, "unreleased").Should().Be("- Something new.");
-
-    [Theory]
-    [InlineData("## Unreleased\n\n## 1.0.0 (2026-12-07)\n\nFirst.")]
-    [InlineData("## Unreleased\n   \n\t\n## 1.0.0 (2026-12-07)\n\nFirst.")]
-    [InlineData("# Changelog\n\n## Unreleased")]
-    public void An_empty_section_counts_as_missing(string markdown) =>
-        Changelog.Section(markdown, "Unreleased").Should().BeNull();
-
-    [Fact]
-    public void Windows_line_ends_are_read_too() =>
-        Changelog.Section("## 1.0.0 (2026-12-07)\r\n\r\n- One.\r\n- Two.\r\n", "1.0.0").Should().Be("- One.\n- Two.");
-
-    [Fact]
-    public void A_subheading_does_not_end_the_section() =>
-        Changelog.Section("## 1.0.0\n\n### Fixed\n\n- One.\n\n### Added\n\n- Two.", "1.0.0")
-            .Should().Be("### Fixed\n\n- One.\n\n### Added\n\n- Two.");
 
     [Fact]
     public void Parses_headings_paragraphs_and_bullets()
@@ -156,55 +85,5 @@ public class ChangelogTests
     {
         Changelog.Parse("").Should().BeEmpty();
         Changelog.Parse(" \n\n ").Should().BeEmpty();
-    }
-
-    static string RepoFile(string name)
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-        {
-            var path = Path.Combine(dir.FullName, name);
-            if (File.Exists(path) && File.Exists(Path.Combine(dir.FullName, "UnderMyDesk.sln")))
-                return path;
-        }
-        throw new FileNotFoundException(name);
-    }
-
-    [Fact]
-    public void The_changelog_keeps_its_format()
-    {
-        var lines = File.ReadAllLines(RepoFile("CHANGELOG.md"));
-        lines[0].Should().Be("# Changelog");
-        var headings = lines.Where(l => l.StartsWith("## ")).ToArray();
-        headings[0].Should().Be("## Unreleased");
-        var versions = headings.Skip(1).Select(h =>
-        {
-            h.Should().MatchRegex(@"^## \d+\.\d+\.\d+(-[0-9A-Za-z.-]+)? \(\d{4}-\d{2}-\d{2}\)$");
-            return Version.Parse(Regex.Match(h, @"\d+\.\d+\.\d+").Value);
-        }).ToArray();
-        versions.Should().NotBeEmpty().And.BeInDescendingOrder().And.OnlyHaveUniqueItems();
-    }
-
-    [Fact]
-    public void Every_release_in_the_changelog_parses_into_plain_blocks()
-    {
-        var markdown = File.ReadAllText(RepoFile("CHANGELOG.md"));
-        var names = Regex.Matches(markdown, @"^## (\S+)", RegexOptions.Multiline).Select(m => m.Groups[1].Value);
-        foreach (var name in names.Where(n => n != "Unreleased"))
-        {
-            var body = Changelog.Section(markdown, name);
-            body.Should().NotBeNull(name);
-            var blocks = Changelog.Parse(body!);
-            blocks.Should().NotBeEmpty(name);
-            // Leftover markers mean the parser did not understand something.
-            blocks.SelectMany(b => b.Inlines).Where(i => i.Kind == InlineKind.Text)
-                .Should().NotContain(i => i.Text.Contains("**") || i.Text.Contains("](") || i.Text.Contains('`'), name);
-        }
-    }
-
-    [Fact]
-    public void The_version_being_built_has_notes()
-    {
-        var version = XDocument.Load(RepoFile("Directory.Build.props")).Descendants("Version").Single().Value;
-        Changelog.Section(File.ReadAllText(RepoFile("CHANGELOG.md")), version).Should().NotBeNull();
     }
 }

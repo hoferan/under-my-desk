@@ -8,11 +8,11 @@ UnderMyDesk.App-win-Setup.exe, the full and delta packages and the release feed.
 publishes, because Velopack computes deltas per file.
 
 .PARAMETER Version
-SemVer version such as 1.2.0. Defaults to the Version in Directory.Build.props.
+SemVer version such as 1.2.0 or 1.2.0-next.3. Required: Directory.Build.props only holds the 0.0.0-dev of source builds.
 
 .PARAMETER ReleaseNotes
-A Markdown file with the notes of this version, which go into the package. The app shows them before it restarts
-into the update. build/release-notes.ps1 writes this file from CHANGELOG.md.
+A Markdown file with the notes of this version. They go into the package, and into the app itself for its What's new
+view. The app shows the package's notes before it restarts into an update.
 
 .PARAMETER KeepReleases
 Keeps artifacts/releases. The release workflow downloads the previous release there first, so vpk can build a
@@ -20,7 +20,7 @@ delta package. Without it the folder is emptied, since vpk refuses to pack a ver
 ones it finds there.
 #>
 param(
-    [string]$Version,
+    [Parameter(Mandatory)][string]$Version,
     [string]$ReleaseNotes,
     [switch]$KeepReleases
 )
@@ -32,9 +32,6 @@ $publish = Join-Path $root 'artifacts/publish'
 $releases = Join-Path $root 'artifacts/releases'
 
 $props = Join-Path $root 'Directory.Build.props'
-if (-not $Version) {
-    $Version = (Select-Xml -Path $props -XPath '//Version').Node.InnerText
-}
 $authors = (Select-Xml -Path $props -XPath '//Authors').Node.InnerText
 
 # vpk must match the Velopack package the app references.
@@ -50,11 +47,13 @@ if ($LASTEXITCODE) { throw "installing vpk $vpkVersion failed" }
 
 Write-Host "Publishing Under My Desk $Version"
 if (Test-Path $publish) { Remove-Item $publish -Recurse -Force }
-dotnet publish $app -c Release -r win-x64 --self-contained -p:Version=$Version -o $publish
+$notesFile = if ($ReleaseNotes) { (Resolve-Path -LiteralPath $ReleaseNotes).Path }
+$embed = if ($notesFile) { "-p:ReleaseNotesFile=$notesFile" } else { @() }
+dotnet publish $app -c Release -r win-x64 --self-contained -p:Version=$Version @embed -o $publish
 if ($LASTEXITCODE) { throw 'dotnet publish failed' }
 
 Write-Host "Packing UnderMyDesk.App $Version"
-$notes = if ($ReleaseNotes) { '--releaseNotes', (Resolve-Path -LiteralPath $ReleaseNotes).Path } else { @() }
+$notes = if ($notesFile) { '--releaseNotes', $notesFile } else { @() }
 if (-not $KeepReleases -and (Test-Path $releases)) { Remove-Item $releases -Recurse -Force }
 # The pack id is also the install folder under %LocalAppData%. It must differ from the data folder "UnderMyDesk",
 # because uninstalling deletes the install folder.

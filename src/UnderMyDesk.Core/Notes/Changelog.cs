@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.RegularExpressions;
 
 namespace UnderMyDesk.Core.Notes;
 
@@ -24,40 +23,15 @@ public sealed record NoteInline(InlineKind Kind, string Text, Uri? Url = null);
 public sealed record NoteBlock(BlockKind Kind, IReadOnlyList<NoteInline> Inlines);
 
 /// <summary>
-/// Reads CHANGELOG.md: one <c>## Unreleased</c> or <c>## X.Y.Z (date)</c> section per release, written in a small
-/// Markdown subset. <c>build/release-notes.ps1</c> finds sections by the same rules.
+/// Reads release notes, written in a small Markdown subset: <c>### </c> headings, paragraphs and bullets. The
+/// release build writes them; the app shows them in What's new.
 /// </summary>
-public static partial class Changelog
+public static class Changelog
 {
-    [GeneratedRegex(@"^##\s+(\S+)")]
-    private static partial Regex SectionHeading();
-
-    [GeneratedRegex(@"^#{1,2}\s")]
-    private static partial Regex SectionEnd();
-
-    /// <summary>
-    /// The body of the section for <paramref name="version"/>, or "Unreleased", without its heading and the blank
-    /// lines around it. Null when there is no such section or it holds only blank lines.
-    /// </summary>
-    public static string? Section(string markdown, string version)
-    {
-        var lines = Lines(markdown);
-        var start = Array.FindIndex(lines, line =>
-            SectionHeading().Match(line) is { Success: true } m
-            && string.Equals(m.Groups[1].Value, version, StringComparison.OrdinalIgnoreCase));
-        if (start < 0)
-            return null;
-        var end = start + 1;
-        while (end < lines.Length && !SectionEnd().IsMatch(lines[end]))
-            end++;
-        var body = string.Join("\n", lines[(start + 1)..end]).Trim('\n', '\r', ' ', '\t');
-        return body.Length == 0 ? null : body;
-    }
-
     static string[] Lines(string text) => text.Replace("\r\n", "\n").Split('\n').Select(l => l.TrimEnd()).ToArray();
 
     /// <summary>
-    /// Parses a section body into headings (<c>### </c>), paragraphs and one level of <c>- </c> bullets, with
+    /// Parses release notes into headings (<c>### </c>), paragraphs and one level of <c>- </c> bullets, with
     /// <c>**bold**</c>, <c>`code`</c> and http(s) links inside. Anything else shows as plain text.
     /// </summary>
     public static IReadOnlyList<NoteBlock> Parse(string markdown)

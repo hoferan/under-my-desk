@@ -38,4 +38,16 @@ public sealed class AppSettings
     /// had no notes.
     /// </summary>
     public string? NotesSeenVersion { get; set; }
+
+    /// <summary>Follow pre-releases instead of stable releases only.</summary>
+    public bool PreviewBuilds { get; set; }
+
+    /// <summary>Every listed experimental feature is on.</summary>
+    public bool ExperimentalAll { get; set; }
+
+    /// <summary>
+    /// Ids of the features switched on one by one. May hold ids this build does not know; they stay, so a feature
+    /// that comes back keeps its switch.
+    /// </summary>
+    public IReadOnlyList<string> ExperimentalOn { get; set; } = [];
 }

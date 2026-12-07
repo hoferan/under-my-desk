@@ -37,7 +37,11 @@ public sealed partial class Updater : ObservableObject, IDisposable
     /// <summary>Passed to the app when it restarts after installing an update at start.</summary>
     public const string RestartedForUpdateArg = "--updated";
 
-    readonly UpdateManager? _manager;
+    UpdateManager? _manager;
+    bool _previews;
+    // Set when the feed changed during a check, so the finished check is followed by one on the new feed.
+    bool _feedChanged;
+    readonly Func<bool, UpdateManager> _createManager;
     DispatcherTimer? _timer;
     VelopackAsset? _pending;
     bool _restart;
@@ -51,21 +55,26 @@ public sealed partial class Updater : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(StatusText))]
     private string? _newVersion;
 
-    Updater(UpdateManager? manager)
+    Updater(UpdateManager? manager, Func<bool, UpdateManager>? createManager = null)
     {
         _manager = manager;
+        _createManager = createManager ?? (previews => new UpdateManager(new GithubSource(AppInfo.RepoUrl, null, prerelease: previews)));
         _state = manager is null ? UpdateState.NotInstalled : UpdateState.UpToDate;
     }
 
     /// <summary>An updater that does nothing, for dev runs and tests.</summary>
     public static Updater NotInstalled { get; } = new(null);
 
+    /// <summary>For tests: an updater with a manager that is not installed, and a stand-in for building the next one.</summary>
+    internal static Updater WithManagerForTests(UpdateManager manager, Func<bool, UpdateManager> createManager) =>
+        new(manager, createManager);
+
     /// <summary>For tests: reports <paramref name="version"/> as ready. Restarting does nothing, as nothing was downloaded.</summary>
     internal static Updater ReadyForTests(string version, string? notes = null) =>
         new(null) { PendingNotes = notes, NewVersion = version, State = UpdateState.Ready };
 
     /// <summary>
-    /// The Markdown notes that came with the downloaded update, from its section in CHANGELOG.md. Null when it has
+    /// The Markdown notes that came with the downloaded update, written by the release build. Null when it has
     /// none, as packages up to 1.0.0 do.
     /// </summary>
     public string? PendingNotes { get; private set; }
@@ -81,6 +90,43 @@ public sealed partial class Updater : ObservableObject, IDisposable
     public bool CanCheck => State is UpdateState.UpToDate or UpdateState.Failed;
 
     public bool IsReady => State == UpdateState.Ready;
+
+    /// <summary>
+    /// Whether pre-releases count as updates. Changing it points the updater at the other feed; a downloaded update
+    /// stays pending. Velopack never offers a version below the installed one, so turning it off does not downgrade.
+    /// Turning it on after <see cref="Start"/> checks right away, so the user does not wait up to 12 hours.
+    /// </summary>
+    public bool Previews
+    {
+        get => _previews;
+        set
+        {
+            if (_previews == value)
+                return;
+            if (_manager is null)
+            {
+                _previews = value;
+                return;
+            }
+            UpdateManager manager;
+            try
+            {
+                manager = _createManager(value);
+            }
+            catch (Exception ex)
+            {
+                // Keep the old feed and the old value, so the two still agree.
+                Log.Write($"switching the update feed failed: {ex.Message}");
+                return;
+            }
+            _previews = value;
+            _manager = manager;
+            if (_checking)
+                _feedChanged = true;
+            else if (value && _timer is not null && CanCheck)
+                _ = CheckAsync();
+        }
+    }
 
     public static Updater ForThisApp()
     {
@@ -127,12 +173,14 @@ public sealed partial class Updater : ObservableObject, IDisposable
         if (_manager is null || _checking || !UpdatePlan.ShouldCheck(State))
             return;
         _checking = true;
+        // One manager for the whole check, so the update found on a feed is downloaded from the same feed.
+        var manager = _manager;
         var pending = _pending;
         try
         {
             if (pending is null)
                 State = UpdateState.Checking;
-            var update = await _manager.CheckForUpdatesAsync();
+            var update = await manager.CheckForUpdatesAsync();
             var found = update?.TargetFullRelease;
             var outcome = UpdatePlan.AfterCheck(found is not null, pending is not null,
                 found is not null && pending is not null && found.Version > pending.Version);
@@ -147,7 +195,7 @@ public sealed partial class Updater : ObservableObject, IDisposable
                 State = UpdateState.Downloading;
             }
             Log.Write($"downloading version {version}");
-            await _manager.DownloadUpdatesAsync(update!);
+            await manager.DownloadUpdatesAsync(update!);
             SetReady(found, announce: true);
         }
         catch (Exception ex)
@@ -160,6 +208,11 @@ public sealed partial class Updater : ObservableObject, IDisposable
         finally
         {
             _checking = false;
+            if (_feedChanged)
+            {
+                _feedChanged = false;
+                _ = CheckAsync();
+            }
         }
     }
 

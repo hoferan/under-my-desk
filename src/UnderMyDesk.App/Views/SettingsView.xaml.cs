@@ -10,6 +10,7 @@ using Microsoft.Win32;
 using UnderMyDesk.App.Services;
 using UnderMyDesk.App.Settings;
 using UnderMyDesk.App.ViewModels;
+using UnderMyDesk.Core.Features;
 using UnderMyDesk.Core.Pads;
 using UnderMyDesk.Core.Stats;
 using UnderMyDesk.Core.Text;
@@ -21,9 +22,12 @@ public partial class SettingsView : UserControl
     readonly TrackerService _tracker;
     readonly Updater _updater;
     readonly SettingsViewModel _viewModel;
+    readonly Features _features;
+    readonly List<FeatureRowViewModel> _featureRows;
     bool _attached;
 
-    public SettingsView(TrackerService tracker, Updater updater) : this(tracker, updater, null)
+    public SettingsView(TrackerService tracker, Updater updater, Features? features = null)
+        : this(tracker, updater, pickPad: null, features: features)
     {
     }
 
@@ -32,10 +36,11 @@ public partial class SettingsView : UserControl
     /// no file dialog opens.
     /// </summary>
     internal SettingsView(TrackerService tracker, Updater updater, Func<PadAdvertisement?>? pickPad,
-        BackupViewModel? backup = null)
+        BackupViewModel? backup = null, Features? features = null)
     {
         _tracker = tracker;
         _updater = updater;
+        _features = features ?? new Features(tracker, FeatureFlags.All, AppInfo.Version);
         _viewModel = new SettingsViewModel(tracker, pickPad ?? PickPad);
         var app = Application.Current as App;
         Backup = backup ?? new BackupViewModel(SettingsStore.DbPath, SettingsStore.SettingsPath, PickBackupTarget,
@@ -45,6 +50,11 @@ public partial class SettingsView : UserControl
         DataContext = _viewModel;
         DataCard.DataContext = Backup;
         VersionText.Text = $"Under My Desk {AppInfo.Version}";
+        _featureRows = _features.Listed.Select(flag => new FeatureRowViewModel(flag, _features)).ToList();
+        ExperimentalList.ItemsSource = _featureRows;
+        var listed = _featureRows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ExperimentalTitle.Visibility = listed;
+        ExperimentalCard.Visibility = listed;
         ShowUpdateState();
         Loaded += (_, _) => Attach();
         Unloaded += (_, _) => Detach();
@@ -107,6 +117,7 @@ public partial class SettingsView : UserControl
         _viewModel.Attach();
         _tracker.PropertyChanged += OnTrackerChanged;
         _updater.PropertyChanged += OnUpdaterChanged;
+        _features.Changed += OnFeaturesChanged;
         LoadValues();
         ShowUpdateState();
     }
@@ -119,6 +130,16 @@ public partial class SettingsView : UserControl
         _viewModel.Detach();
         _tracker.PropertyChanged -= OnTrackerChanged;
         _updater.PropertyChanged -= OnUpdaterChanged;
+        _features.Changed -= OnFeaturesChanged;
+    }
+
+    void OnFeaturesChanged(object? sender, EventArgs e) => ShowFeatures();
+
+    void ShowFeatures()
+    {
+        ExperimentalAllBox.IsChecked = _features.All;
+        foreach (var row in _featureRows)
+            row.Refresh();
     }
 
     void OnUpdaterChanged(object? sender, PropertyChangedEventArgs e) => ShowUpdateState();
@@ -148,6 +169,8 @@ public partial class SettingsView : UserControl
         AutostartBox.IsChecked = settings.StartWithWindows;
         OpenOnStartBox.IsChecked = settings.OpenWindowOnStart;
         OverlayBox.IsChecked = settings.ShowOverlay;
+        PreviewBuildsBox.IsChecked = settings.PreviewBuilds;
+        ShowFeatures();
     }
 
     void ShowGoalHint(bool valid)
@@ -190,6 +213,22 @@ public partial class SettingsView : UserControl
 
     void OpenOnStartBox_Click(object sender, RoutedEventArgs e) =>
         _tracker.SetOpenWindowOnStart(OpenOnStartBox.IsChecked == true);
+
+    void PreviewBuildsBox_Click(object sender, RoutedEventArgs e)
+    {
+        var on = PreviewBuildsBox.IsChecked == true;
+        _tracker.SetPreviewBuilds(on);
+        _updater.Previews = on;
+    }
+
+    void ExperimentalAllBox_Click(object sender, RoutedEventArgs e) =>
+        _features.SetAll(ExperimentalAllBox.IsChecked == true);
+
+    void FeatureBox_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is CheckBox { DataContext: FeatureRowViewModel row } box)
+            row.IsOn = box.IsChecked == true;
+    }
 
     void OverlayBox_Click(object sender, RoutedEventArgs e) => _tracker.ShowOverlay = OverlayBox.IsChecked == true;
 

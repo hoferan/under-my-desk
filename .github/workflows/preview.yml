@@ -1,0 +1,216 @@
+name: Preview
+
+# Publishes a pre-release for every merge that changes what ships. Installs with "Get preview builds" on update to it.
+# The "Back to previews" step in release.yml checks the same paths; change both together.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - Directory.Build.props
+      - global.json
+      - 'build/**'
+      - LICENSE
+      - THIRD-PARTY-NOTICES.txt
+      - DOTNET-THIRD-PARTY-NOTICES.txt
+      - .github/workflows/preview.yml
+  workflow_dispatch:
+
+# GitHub keeps one waiting run per group and drops older waiting ones. That is fine here: the next run builds the
+# newer commit. Stable releases use their own group, so a merge never pushes a waiting release out.
+concurrency:
+  group: preview
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  preview:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Previews come from main
+        if: github.ref != 'refs/heads/main'
+        run: throw "Previews are built from main only. This run is on $env:GITHUB_REF."
+
+      # The whole history and all tags: the version counts the commits since the last stable release.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Version and notes
+        id: info
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./build/release-info.ps1 -Mode preview -Commit ${{ github.sha }} -Repo ${{ github.repository }} -OutDir artifacts
+
+      - name: Run summary
+        env:
+          VERSION: ${{ steps.info.outputs.version }}
+          TAG: ${{ steps.info.outputs.tag }}
+        run: |
+          Get-Content artifacts/release-summary.md -Raw >> $env:GITHUB_STEP_SUMMARY
+          "VERSION=$env:VERSION" >> $env:GITHUB_ENV
+          "TAG=$env:TAG" >> $env:GITHUB_ENV
+
+      # A run dispatched again on the same commit finds its release already out and stops there.
+      - name: Check for an earlier run
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COUNT: ${{ steps.info.outputs.count }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ($env:COUNT -eq '0') {
+            "`nNo commits since the last stable release, so there is nothing to preview." >> $env:GITHUB_STEP_SUMMARY
+            'skip=true' >> $env:GITHUB_OUTPUT
+            exit 0
+          }
+          $PSNativeCommandUseErrorActionPreference = $false
+          $view = gh release view $env:TAG --repo $env:GITHUB_REPOSITORY --json isDraft 2>&1 | ForEach-Object { "$_" }
+          $found = $LASTEXITCODE -eq 0
+          $PSNativeCommandUseErrorActionPreference = $true
+          if (-not $found -and ($view -join "`n") -notmatch 'release not found') { throw "gh release view $env:TAG failed: $view" }
+          if ($found -and -not ($view -join "`n" | ConvertFrom-Json).isDraft) {
+            "`n$env:TAG is already published. Nothing to do." >> $env:GITHUB_STEP_SUMMARY
+            'skip=true' >> $env:GITHUB_OUTPUT
+            exit 0
+          }
+          # A draft with this tag is left over from a run that failed before publishing. vpk upload refuses a tag
+          # that already has a release, so the draft goes. The tag stays; the tag step below reuses it.
+          if ($found) { gh release delete $env:TAG --repo $env:GITHUB_REPOSITORY --yes }
+          'skip=false' >> $env:GITHUB_OUTPUT
+          # gh release view fails for a missing release, and the step would end with its exit code.
+          exit 0
+
+      - name: Build
+        if: steps.check.outputs.skip != 'true'
+        run: dotnet build UnderMyDesk.sln -c Release -warnaserror "-p:Version=$env:VERSION" "-p:ReleaseNotesFile=$((Resolve-Path artifacts/release-notes.md).Path)"
+
+      - name: Test
+        if: steps.check.outputs.skip != 'true'
+        run: dotnet test UnderMyDesk.sln -c Release --no-build
+
+      # The runner's screen is 1024 x 768. The smoke tests open windows up to 1800 px wide.
+      - name: Screen resolution
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+
+      - name: Smoke tests
+        if: steps.check.outputs.skip != 'true'
+        run: dotnet test tests/UnderMyDesk.App.SmokeTests -c Release
+
+      # vpk must match the Velopack package version in the app project.
+      - name: Install vpk
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          $version = (Select-Xml -Path src/UnderMyDesk.App/UnderMyDesk.App.csproj -XPath "//PackageReference[@Include='Velopack']").Node.Version
+          dotnet tool install --global vpk --version $version
+
+      # The newest release of any kind, previews included, so vpk can build a delta from the build that preview
+      # installs are on. Anonymous, like the app: with a token GitHub also lists drafts, and those would count
+      # toward the 10 releases Velopack reads.
+      - name: Download previous release
+        if: steps.check.outputs.skip != 'true'
+        run: vpk download github --repoUrl ${{ github.server_url }}/${{ github.repository }} --outputDir artifacts/releases --pre
+
+      - name: Publish and pack
+        if: steps.check.outputs.skip != 'true'
+        run: ./build/pack.ps1 -Version $env:VERSION -KeepReleases -ReleaseNotes artifacts/release-notes.md
+
+      # A re-run finds the tag it pushed before. A tag on another commit means two builds got the same version,
+      # which needs a person to look.
+      - name: Tag
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $refs = @{}
+          foreach ($line in git ls-remote --tags origin) { $sha, $ref = $line -split "`t"; $refs[$ref] = $sha }
+          $tagged = $refs["refs/tags/$env:TAG^{}"] ?? $refs["refs/tags/$env:TAG"]
+          if (-not $tagged) {
+            git tag $env:TAG $env:GITHUB_SHA
+            git push origin "refs/tags/$env:TAG"
+          }
+          elseif ($tagged -ne $env:GITHUB_SHA) {
+            throw "Tag $env:TAG points at $tagged, not at $env:GITHUB_SHA."
+          }
+
+      - name: Upload to GitHub Releases
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          vpk upload github `
+            --repoUrl ${{ github.server_url }}/${{ github.repository }} `
+            --token ${{ secrets.GITHUB_TOKEN }} `
+            --outputDir artifacts/releases `
+            --pre `
+            --releaseName "Under My Desk $env:VERSION" `
+            --tag $env:TAG
+
+      # A stable release can come out while this preview builds. This version was worked out against the stable
+      # release before that one, so it may sit above the new release, and the next previews would then fail to pack.
+      # This check runs after the draft upload, and the release run looks for drafts before it tags, so one of the two
+      # runs sees the other. The race stays open only when both checks fall in the few seconds between the release
+      # run's check and its tag push.
+      - name: Check for a newer stable release
+        id: overtaken
+        if: steps.check.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BASE: ${{ steps.info.outputs.base }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          Import-Module ./build/Release.psm1
+          # Drafts and bare tags count too, since a stable run pushes its tag before it uploads.
+          $tags = @(gh release list --repo $env:GITHUB_REPOSITORY --limit 1000 --json tagName | ConvertFrom-Json | ForEach-Object { $_.tagName })
+          foreach ($line in git ls-remote --tags origin) { $tags += ($line -split "`t")[1] -replace '^refs/tags/', '' }
+          $stable = Get-NewerStable -Tags $tags -Base $env:BASE.Substring(1)
+          if ($stable) {
+            gh release delete $env:TAG --repo $env:GITHUB_REPOSITORY --yes
+            git push origin --delete "refs/tags/$env:TAG"
+            ("`nDropped the preview $env:TAG because v$stable came out while this run was building. The Back to " +
+              'previews step of that release, or the next merge, builds a new preview.') >> $env:GITHUB_STEP_SUMMARY
+            'skip=true' >> $env:GITHUB_OUTPUT
+          }
+          else {
+            'skip=false' >> $env:GITHUB_OUTPUT
+          }
+
+      # vpk upload has no option for the release text. A preview is never the latest release, so the "Latest" badge
+      # and the download link on the repo page stay on the stable release.
+      - name: Release text and publish
+        if: steps.check.outputs.skip != 'true' && steps.overtaken.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          gh release edit $env:TAG --repo $env:GITHUB_REPOSITORY --notes-file artifacts/release-notes.md
+          gh release edit $env:TAG --repo $env:GITHUB_REPOSITORY --draft=false --prerelease --latest=false
+
+      # Velopack reads only the 10 newest releases and skips pre-releases when previews are off. With more than 9
+      # published previews, those installs would no longer see the stable release. Drafts are hidden from the app,
+      # and their tags and files stay.
+      - name: Keep 5 previews published
+        if: steps.check.outputs.skip != 'true' && steps.overtaken.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          Import-Module ./build/Release.psm1
+          $published = @(gh release list --repo $env:GITHUB_REPOSITORY --limit 1000 --json tagName,isDraft,isPrerelease |
+            ConvertFrom-Json |
+            Where-Object { $_.isPrerelease -and -not $_.isDraft -and $_.tagName -match '^v\d+\.\d+\.\d+-[0-9A-Za-z.-]+$' } |
+            ForEach-Object { $_.tagName.Substring(1) })
+          foreach ($version in Select-PreviewsToHide -PublishedPreviews $published -Keep 5) {
+            gh release edit "v$version" --repo $env:GITHUB_REPOSITORY --draft=true
+            "Turned v$version back into a draft."
+          }

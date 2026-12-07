@@ -29,6 +29,11 @@ jobs:
       - name: Test
         run: dotnet test UnderMyDesk.sln -c Release --no-build
 
+      # The version and release notes logic that the preview and release workflows use.
+      - name: Release script tests
+        shell: pwsh
+        run: pwsh -NoProfile -File build/tests/Release.Tests.ps1
+
       # The runner's screen is 1024 x 768. The smoke tests open windows up to 1800 px wide.
       - name: Screen resolution
         shell: pwsh

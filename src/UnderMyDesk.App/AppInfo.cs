@@ -1,5 +1,6 @@
 using System.IO;
 using System.Reflection;
+using UnderMyDesk.Core.Features;
 
 namespace UnderMyDesk.App;
 
@@ -16,15 +17,25 @@ public static class AppInfo
     /// <summary>The release notes of every version.</summary>
     public const string ReleasesUrl = RepoUrl + "/releases";
 
-    /// <summary>The GitHub release of one version, such as "1.2.0".</summary>
-    public static string ReleaseUrl(string version) => $"{ReleasesUrl}/tag/v{version}";
+    /// <summary>
+    /// The GitHub release of one version, such as "1.2.0". A build from source, 0.0.0-dev, has no release of its
+    /// own and gets the releases page.
+    /// </summary>
+    public static string ReleaseUrl(string version) =>
+        version == "0.0.0" || version.StartsWith("0.0.0-", StringComparison.Ordinal)
+            ? ReleasesUrl
+            : $"{ReleasesUrl}/tag/v{version}";
 
-    /// <summary>CHANGELOG.md as it was when this version was built.</summary>
-    public static string Changelog => s_changelog.Value;
+    /// <summary>Opens the feedback form of GitHub with the title filled in for this feature.</summary>
+    public static string FeedbackUrl(FeatureFlag flag) =>
+        $"{RepoUrl}/issues/new?template=experimental_feedback.yml&title={Uri.EscapeDataString($"Feedback: {flag.Title}")}";
 
-    static readonly Lazy<string> s_changelog = new(() =>
+    /// <summary>The notes of this version, as the build embedded them. Empty for builds without notes.</summary>
+    public static string ReleaseNotes => s_releaseNotes.Value;
+
+    static readonly Lazy<string> s_releaseNotes = new(() =>
     {
-        using var stream = typeof(AppInfo).Assembly.GetManifestResourceStream("UnderMyDesk.CHANGELOG.md");
+        using var stream = typeof(AppInfo).Assembly.GetManifestResourceStream("UnderMyDesk.ReleaseNotes.md");
         if (stream is null)
             return "";
         using var reader = new StreamReader(stream);

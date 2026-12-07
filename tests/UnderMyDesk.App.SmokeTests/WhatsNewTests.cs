@@ -8,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using FluentAssertions;
 using UnderMyDesk.App.Services;
+using UnderMyDesk.App.ViewModels;
 using UnderMyDesk.App.Views;
 using UnderMyDesk.Core.Notes;
 
@@ -104,8 +105,9 @@ public class WhatsNewTests
         window.Close();
     });
 
+    // A source build is 0.0.0-dev, older than any version a user could have seen, so only "never seen" shows the bar
+    // here. WhatsNewNoticeTests covers the ordering of real versions.
     [Theory]
-    [InlineData("0.9.0", true)]
     [InlineData(null, true)]
     [InlineData("current", false)]
     [InlineData("99.0.0", false)]
@@ -251,16 +253,33 @@ public class WhatsNewTests
         window.UpdatedBar.Visibility.Should().Be(Visibility.Collapsed);
         tracker.NotesSeenVersion.Should().Be(AppInfo.Version);
 
-        // The notes come from the changelog built into the app.
-        var blocks = Changelog.Parse(Changelog.Section(AppInfo.Changelog, AppInfo.Version)!);
-        window.WhatsNew.Body.Children.Count.Should().Be(blocks.Count);
-        window.WhatsNew.Body.Children.OfType<Grid>().Should().HaveCount(blocks.Count(b => b.Kind == BlockKind.Bullet));
+        // A test build embeds no notes, so the view links to the release instead.
+        AppInfo.ReleaseNotes.Should().BeEmpty();
+        var body = window.WhatsNew.Body.Children.Cast<UIElement>().Should().ContainSingle().Subject;
+        var link = ((TextBlock)body).Inlines.OfType<Hyperlink>().Should().ContainSingle().Subject;
+        link.ToolTip.Should().Be(AppInfo.ReleaseUrl(AppInfo.Version));
 
         Click(window.WhatsNew.DoneButton);
         window.IsWhatsNewOpen.Should().BeFalse();
         FocusManager.GetFocusedElement(window).Should().BeSameAs(window.TodayNav, "the bar's button is gone");
         window.Close();
     });
+
+    [Theory]
+    [InlineData("1.2.0", "https://github.com/hoferan/under-my-desk/releases/tag/v1.2.0")]
+    [InlineData("1.2.0-next.3", "https://github.com/hoferan/under-my-desk/releases/tag/v1.2.0-next.3")]
+    [InlineData("0.0.0-dev", "https://github.com/hoferan/under-my-desk/releases")]
+    public void A_build_from_source_links_the_releases_page(string version, string url) =>
+        WhatsNewNotes.ForCurrent(version, "").ReleaseUrl.Should().Be(url);
+
+    [Fact]
+    public void ForCurrent_parses_the_notes_it_is_given()
+    {
+        var notes = WhatsNewNotes.ForCurrent("1.2.0-next.3", "A.\n\n### All changes since v1.1.0\n\n- fix: a (#7)");
+
+        notes.Blocks.Select(b => b.Kind).Should().Equal(BlockKind.Paragraph, BlockKind.Heading, BlockKind.Bullet);
+        notes.Title.Should().Be("What's new in 1.2.0-next.3");
+    }
 
     [Theory]
     [MemberData(nameof(XamlSmokeTests.Themes), MemberType = typeof(XamlSmokeTests))]

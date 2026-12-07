@@ -1,0 +1,33 @@
+name: PR rules
+
+# The squash commit on main takes the PR title, and the release workflows read the type from it: feat bumps the
+# minor version, ! the major one.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  title:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Title and body come in through the environment, so text in them never runs as part of the script.
+      - name: Check the title
+        shell: pwsh
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          Import-Module ./build/Release.psm1
+          # Information only: a PR without notes is fine, it just stays out of the release notes.
+          $notes = if (Get-NotesFromBody -Body $env:BODY) { 'yes' } else { 'no' }
+          "Release notes: $notes" >> $env:GITHUB_STEP_SUMMARY
+          $problem = Test-PrTitle -Title $env:TITLE
+          if ($problem) {
+            "::error title=PR title::$problem"
+            exit 1
+          }

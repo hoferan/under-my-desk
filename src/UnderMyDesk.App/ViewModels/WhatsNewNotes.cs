@@ -13,6 +13,6 @@ public sealed record WhatsNewNotes(string Version, IReadOnlyList<NoteBlock> Bloc
     public static WhatsNewNotes ForUpdate(string version, string? markdown) =>
         new(version, Changelog.Parse(markdown ?? ""), IsUpdate: true);
 
-    public static WhatsNewNotes ForCurrent(string version, string changelog) =>
-        new(version, Changelog.Parse(Changelog.Section(changelog, version) ?? ""), IsUpdate: false);
+    public static WhatsNewNotes ForCurrent(string version, string notes) =>
+        new(version, Changelog.Parse(notes), IsUpdate: false);
 }
