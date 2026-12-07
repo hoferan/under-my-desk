@@ -10,6 +10,10 @@ publishes, because Velopack computes deltas per file.
 .PARAMETER Version
 SemVer version such as 1.2.0. Defaults to the Version in Directory.Build.props.
 
+.PARAMETER ReleaseNotes
+A Markdown file with the notes of this version, which go into the package. The app shows them before it restarts
+into the update. build/release-notes.ps1 writes this file from CHANGELOG.md.
+
 .PARAMETER KeepReleases
 Keeps artifacts/releases. The release workflow downloads the previous release there first, so vpk can build a
 delta package. Without it the folder is emptied, since vpk refuses to pack a version that is not newer than the
@@ -17,6 +21,7 @@ ones it finds there.
 #>
 param(
     [string]$Version,
+    [string]$ReleaseNotes,
     [switch]$KeepReleases
 )
 
@@ -49,6 +54,7 @@ dotnet publish $app -c Release -r win-x64 --self-contained -p:Version=$Version -
 if ($LASTEXITCODE) { throw 'dotnet publish failed' }
 
 Write-Host "Packing UnderMyDesk.App $Version"
+$notes = if ($ReleaseNotes) { '--releaseNotes', (Resolve-Path -LiteralPath $ReleaseNotes).Path } else { @() }
 if (-not $KeepReleases -and (Test-Path $releases)) { Remove-Item $releases -Recurse -Force }
 # The pack id is also the install folder under %LocalAppData%. It must differ from the data folder "UnderMyDesk",
 # because uninstalling deletes the install folder.
@@ -64,7 +70,8 @@ vpk pack `
     --splashImage (Join-Path $PSScriptRoot 'splash.png') `
     --splashProgressColor '#FFFFFF' `
     --shortcuts StartMenuRoot `
-    --outputDir $releases
+    --outputDir $releases `
+    $notes
 if ($LASTEXITCODE) { throw 'vpk pack failed' }
 
 Get-ChildItem $releases | Format-Table Name, Length

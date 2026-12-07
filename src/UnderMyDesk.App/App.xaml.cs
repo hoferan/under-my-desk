@@ -6,6 +6,7 @@ using UnderMyDesk.App.Settings;
 using UnderMyDesk.App.Theme;
 using UnderMyDesk.App.ViewModels;
 using UnderMyDesk.App.Views;
+using UnderMyDesk.Core.Notes;
 using UnderMyDesk.Core.Setup;
 using UnderMyDesk.Data;
 
@@ -96,6 +97,8 @@ public partial class App : Application
         _theme = theme;
         var pads = new PadService(settings);
         var welcomeShown = FirstRun.ShowWelcome(settings.SetupDone, settings.Pads.Count);
+        // Decided before the welcome screen marks the setup as done.
+        var notesAtStart = WhatsNewNotice.AtStart(settings.NotesSeenVersion, firstRun: welcomeShown, AppInfo.Version);
         var welcomeFinished = false;
         if (welcomeShown)
         {
@@ -115,6 +118,8 @@ public partial class App : Application
 #endif
         var tracker = new TrackerService(settings, pads);
         _tracker = tracker;
+        if (notesAtStart == NotesAtStart.MarkSeen)
+            tracker.SetNotesSeenVersion(AppInfo.Version);
         tracker.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(TrackerService.Theme))

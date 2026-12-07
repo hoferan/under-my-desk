@@ -7,6 +7,8 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media.Animation;
 using UnderMyDesk.App.Services;
+using UnderMyDesk.App.ViewModels;
+using UnderMyDesk.Core.Notes;
 using UnderMyDesk.Core.Placement;
 
 namespace UnderMyDesk.App.Views;
@@ -54,8 +56,30 @@ public partial class MainWindow : Window
         };
         Taskbar = new TaskbarButton(this, tracker);
         updater.PropertyChanged += OnUpdaterChanged;
-        Closed += (_, _) => updater.PropertyChanged -= OnUpdaterChanged;
+        tracker.PropertyChanged += OnTrackerChanged;
+        Closed += (_, _) =>
+        {
+            updater.PropertyChanged -= OnUpdaterChanged;
+            tracker.PropertyChanged -= OnTrackerChanged;
+        };
+        WhatsNew.CloseRequested += CloseWhatsNew;
+        WhatsNew.RestartRequested += () =>
+        {
+            CloseWhatsNew();
+            _updater.RestartToUpdate();
+        };
+        IsVisibleChanged += (_, _) =>
+        {
+            if (!IsVisible)
+                CloseWhatsNew();
+        };
         UpdateUpdateBar();
+    }
+
+    void OnTrackerChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(TrackerService.NotesSeenVersion))
+            UpdateUpdateBar();
     }
 
     // The version whose bar was closed. A newer download shows the bar again.
@@ -63,8 +87,17 @@ public partial class MainWindow : Window
 
     void OnUpdaterChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(Updater.IsReady) or nameof(Updater.NewVersion))
-            UpdateUpdateBar();
+        if (e.PropertyName is not (nameof(Updater.IsReady) or nameof(Updater.NewVersion)))
+            return;
+        UpdateUpdateBar();
+        // Open notes of a waiting update follow it: a newer download replaces them.
+        if (WhatsNew.Notes is { IsUpdate: true } open && IsWhatsNewOpen)
+        {
+            if (!_updater.IsReady || _updater.NewVersion is null)
+                CloseWhatsNew();
+            else if (_updater.NewVersion != open.Version)
+                WhatsNew.Show(WhatsNewNotes.ForUpdate(_updater.NewVersion, _updater.PendingNotes));
+        }
     }
 
     void UpdateUpdateBar()
@@ -72,12 +105,82 @@ public partial class MainWindow : Window
         var show = _updater.IsReady && _updater.NewVersion != _updateBarClosedFor;
         UpdateText.Text = UpdateMessage(_updater.NewVersion);
         UpdateBar.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+
+        UpdatedText.Text = UpdatedMessage(AppInfo.Version);
+        UpdatedBar.Visibility = WhatsNewNotice.ShowsUpdatedBar(_tracker.NotesSeenVersion, AppInfo.Version)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        UpdatedBar.Margin = new Thickness(0, 0, 0, show ? 8 : 20);
     }
 
     internal static string UpdateMessage(string? version) =>
         $"Under My Desk {version} is ready. Restart to install it. A walk in progress carries on.";
 
+    internal static string UpdatedMessage(string version) => $"Under My Desk was updated to {version}.";
+
     void UpdateRestart_Click(object sender, RoutedEventArgs e) => _updater.RestartToUpdate();
+
+    void UpdateNotes_Click(object sender, RoutedEventArgs e)
+    {
+        if (_updater.NewVersion is { } version)
+            ShowWhatsNew(WhatsNewNotes.ForUpdate(version, _updater.PendingNotes));
+    }
+
+    void UpdatedNotes_Click(object sender, RoutedEventArgs e) => ShowCurrentNotes();
+
+    void UpdatedClose_Click(object sender, RoutedEventArgs e) => _tracker.SetNotesSeenVersion(AppInfo.Version);
+
+    /// <summary>What's new for the version that runs, from the changelog built into the app.</summary>
+    public void ShowCurrentNotes() => ShowWhatsNew(WhatsNewNotes.ForCurrent(AppInfo.Version, AppInfo.Changelog));
+
+    // Where the focus was before What's new opened, to put it back when it closes.
+    IInputElement? _focusBeforeWhatsNew;
+
+    internal bool IsWhatsNewOpen => WhatsNew.Visibility == Visibility.Visible;
+
+    /// <summary>
+    /// Shows the notes over the window and moves the focus into them. Opening the notes of the version that runs
+    /// counts as seeing them, so the bar that says the app was updated goes away.
+    /// </summary>
+    public void ShowWhatsNew(WhatsNewNotes notes)
+    {
+        ClosePane();
+        if (!IsWhatsNewOpen)
+            _focusBeforeWhatsNew = FocusManager.GetFocusedElement(this);
+        WhatsNew.Show(notes);
+        WhatsNew.Visibility = Visibility.Visible;
+        if (!notes.IsUpdate && notes.Version == AppInfo.Version)
+            _tracker.SetNotesSeenVersion(notes.Version);
+        // A control takes focus only once it is laid out as visible.
+        UpdateLayout();
+        WhatsNew.StartButton.Focus();
+    }
+
+    public void CloseWhatsNew()
+    {
+        if (!IsWhatsNewOpen)
+            return;
+        WhatsNew.Visibility = Visibility.Collapsed;
+        var before = _focusBeforeWhatsNew;
+        _focusBeforeWhatsNew = null;
+        // The button that opened the notes may be gone with its bar; the menu item of the page is still there.
+        if (before is UIElement { IsVisible: true, Focusable: true } element)
+            element.Focus();
+        else if (before is ContentElement { Focusable: true } content && IsShown(content))
+            content.Focus();
+        else
+            CheckedNav()?.Focus();
+    }
+
+    static bool IsShown(ContentElement element) =>
+        LogicalTreeHelper.GetParent(element) switch
+        {
+            UIElement ui => ui.IsVisible,
+            ContentElement inner => IsShown(inner),
+            _ => false,
+        };
+
+    RadioButton? CheckedNav() => new[] { TodayNav, HistoryNav, SettingsNav }.FirstOrDefault(n => n.IsChecked == true);
 
     void UpdateClose_Click(object sender, RoutedEventArgs e)
     {
@@ -152,7 +255,12 @@ public partial class MainWindow : Window
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         base.OnPreviewKeyDown(e);
-        if (e.Key == Key.Escape && _paneOpen)
+        if (e.Key == Key.Escape && IsWhatsNewOpen)
+        {
+            CloseWhatsNew();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && _paneOpen)
         {
             ClosePane();
             e.Handled = true;
@@ -205,8 +313,15 @@ public partial class MainWindow : Window
         {
             "Today" => _today ??= new TodayView(_tracker),
             "History" => _history ??= new HistoryView(_tracker),
-            _ => _settings ??= new SettingsView(_tracker, _updater)
+            _ => _settings ??= NewSettingsView(),
         };
+    }
+
+    SettingsView NewSettingsView()
+    {
+        var view = new SettingsView(_tracker, _updater);
+        view.WhatsNewRequested += ShowCurrentNotes;
+        return view;
     }
 
     /// <summary>

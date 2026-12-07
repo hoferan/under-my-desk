@@ -119,8 +119,9 @@ internal static class UiThread
     /// </summary>
     public static TrackerService NewTracker(IReadOnlyList<PadEntry> pads, IClock? clock = null)
     {
-        // Fixed units, so the tests do not depend on the region of the machine.
-        var settings = new AppSettings { Pads = pads, Units = new() };
+        // Fixed units, so the tests do not depend on the region of the machine. The notes of this version count as
+        // seen, so the main window shows no bar about an update.
+        var settings = new AppSettings { Pads = pads, Units = new(), NotesSeenVersion = AppInfo.Version };
         var db = Path.Combine(DataFolder, $"tracker-{Guid.NewGuid():N}.db");
         return new TrackerService(settings, new WalkRepository(db), clock ?? new SystemClock(),
             new PadService(settings, () => true));

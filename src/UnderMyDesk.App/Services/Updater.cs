@@ -61,8 +61,17 @@ public sealed partial class Updater : ObservableObject, IDisposable
     public static Updater NotInstalled { get; } = new(null);
 
     /// <summary>For tests: reports <paramref name="version"/> as ready. Restarting does nothing, as nothing was downloaded.</summary>
-    internal static Updater ReadyForTests(string version) =>
-        new(null) { NewVersion = version, State = UpdateState.Ready };
+    internal static Updater ReadyForTests(string version, string? notes = null) =>
+        new(null) { PendingNotes = notes, NewVersion = version, State = UpdateState.Ready };
+
+    /// <summary>
+    /// The Markdown notes that came with the downloaded update, from its section in CHANGELOG.md. Null when it has
+    /// none, as packages up to 1.0.0 do.
+    /// </summary>
+    public string? PendingNotes { get; private set; }
+
+    /// <summary>The GitHub release of the downloaded or downloading version.</summary>
+    public string? ReleaseUrl => NewVersion is null ? null : AppInfo.ReleaseUrl(NewVersion);
 
     /// <summary>Raised once per downloaded version, on the UI thread.</summary>
     public event Action<string>? UpdateReady;
@@ -157,6 +166,8 @@ public sealed partial class Updater : ObservableObject, IDisposable
     void SetReady(VelopackAsset asset, bool announce)
     {
         _pending = asset;
+        // Set before the version, whose change tells the views to look.
+        PendingNotes = string.IsNullOrWhiteSpace(asset.NotesMarkdown) ? null : asset.NotesMarkdown;
         NewVersion = asset.Version.ToString();
         State = UpdateState.Ready;
         Log.Write($"version {NewVersion} is ready");

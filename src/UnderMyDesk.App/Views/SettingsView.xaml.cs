@@ -257,6 +257,13 @@ public partial class SettingsView : UserControl
             _ = _updater.CheckAsync();
     }
 
+    /// <summary>The What's new link: the window shows the notes of the version that runs.</summary>
+    internal event Action? WhatsNewRequested;
+
+    void WhatsNewLink_Click(object sender, RoutedEventArgs e) => WhatsNewRequested?.Invoke();
+
+    void ReleaseNotesLink_Click(object sender, RoutedEventArgs e) => Shell.Open(AppInfo.ReleasesUrl);
+
     void SourceLink_Click(object sender, RoutedEventArgs e) => Shell.Open(AppInfo.RepoUrl);
 
     void LicensesLink_Click(object sender, RoutedEventArgs e) =>
