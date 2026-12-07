@@ -112,14 +112,30 @@ function Get-NextStableVersion {
     else {
         $next = "$($core[0]).$($core[1]).$($core[2] + 1)"
     }
-    # A preview already published for a higher version keeps the cycle from going back.
+    return Get-CycleVersion -Version $next -PreviewVersions $PreviewVersions
+}
+
+function Select-CyclePreviews {
+    # The versions of the X.Y.Z-next.N tags above the stable release $Base. Pass drafts too: a hidden preview
+    # still counts toward the version.
+    param([string[]]$Tags, [Parameter(Mandatory)][string]$Base)
+    return @($Tags |
+        Where-Object { $_ -match '^v\d+\.\d+\.\d+-next\.\d+$' } |
+        ForEach-Object { $_.Substring(1) } |
+        Where-Object { (Compare-SemVer -A $_ -B $Base) -gt 0 })
+}
+
+function Get-CycleVersion {
+    # The version, or the core of a preview above it, so the version never goes down within a cycle.
+    param([Parameter(Mandatory)][string]$Version, [string[]]$PreviewVersions)
+    $result = $Version
     foreach ($preview in $PreviewVersions) {
         $previewCore = ($preview -split '[-+]')[0]
-        if ((Compare-SemVer -A $previewCore -B $next) -gt 0) {
-            $next = $previewCore
+        if ((Compare-SemVer -A $previewCore -B $result) -gt 0) {
+            $result = $previewCore
         }
     }
-    return $next
+    return $result
 }
 
 function Get-StableNotes {
@@ -154,5 +170,5 @@ function Select-PreviewsToDelete {
 }
 
 Export-ModuleMember -Function Test-PrTitle, Get-NotesFromBody, ConvertTo-ReleasePr, Select-MergedPr,
-Get-NextStableVersion, Get-StableNotes, Get-PreviewNotes, Compare-SemVer, Select-PreviewsToHide,
-Select-PreviewsToDelete
+Get-NextStableVersion, Select-CyclePreviews, Get-CycleVersion, Get-StableNotes, Get-PreviewNotes, Compare-SemVer,
+Select-PreviewsToHide, Select-PreviewsToDelete

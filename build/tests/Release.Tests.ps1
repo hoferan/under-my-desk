@@ -85,6 +85,17 @@ Assert-Equal (Get-Next @(New-ReleasePr 'fix' 1 'A.' $true)) '2.0.0' 'breaking wi
 Assert-Equal (Get-Next @(New-ReleasePr 'fix' 1 'A.') @('1.1.1-next.2', '1.2.0-next.3')) '1.2.0' 'never goes down'
 Assert-Equal (Get-Next @(New-ReleasePr 'fix' 1 'A.') @('1.0.5-next.1')) '1.1.1' 'previews below base ignored'
 
+# Select-CyclePreviews
+$tags = @('v1.1.0', 'v1.1.1-next.5', 'v1.2.0-next.6', 'v1.0.5-next.1', 'v1.1.0-next.9', 'v1.2.0-rc.1', 'nightly')
+Assert-Equal @(Select-CyclePreviews -Tags $tags -Base '1.1.0') @('1.1.1-next.5', '1.2.0-next.6') 'previews above the base'
+Assert-Equal @(Select-CyclePreviews -Tags @('v1.1.0') -Base '1.1.0').Count 0 'no previews'
+Assert-Equal @(Select-CyclePreviews -Tags @() -Base '1.1.0').Count 0 'no releases'
+
+# Get-CycleVersion
+Assert-Equal (Get-CycleVersion -Version '1.1.1' -PreviewVersions @('1.1.1-next.5', '1.2.0-next.6')) '1.2.0' 'a higher preview raises it'
+Assert-Equal (Get-CycleVersion -Version '1.2.0' -PreviewVersions @('1.1.1-next.5', '1.2.0-next.6')) '1.2.0' 'same core keeps it'
+Assert-Equal (Get-CycleVersion -Version '1.1.1' -PreviewVersions @()) '1.1.1' 'no previews keep it'
+
 # Get-StableNotes
 $prs = @(
     (ConvertTo-ReleasePr -Pr ([pscustomobject]@{ Number = 1; Title = 'fix(deps): a'; Body = ''; Author = 'dependabot[bot]'; MergeCommitSha = 'a' })),

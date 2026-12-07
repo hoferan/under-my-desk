@@ -1,6 +1,7 @@
 name: Preview
 
 # Publishes a pre-release for every merge that changes what ships. Installs with "Get preview builds" on update to it.
+# The "Back to previews" step in release.yml checks the same paths; change both together.
 on:
   push:
     branches: [main]
@@ -9,6 +10,9 @@ on:
       - Directory.Build.props
       - global.json
       - 'build/**'
+      - LICENSE
+      - THIRD-PARTY-NOTICES.txt
+      - DOTNET-THIRD-PARTY-NOTICES.txt
       - .github/workflows/preview.yml
   workflow_dispatch:
 

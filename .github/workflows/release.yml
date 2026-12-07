@@ -177,6 +177,26 @@ jobs:
       - name: Publish and pack
         run: ./build/pack.ps1 -Version $env:VERSION -KeepReleases -ReleaseNotes artifacts/release-notes.md
 
+      # A preview that started before this run can come out while it builds. If its version is higher, the stable
+      # release would sit below it, and the next previews would fail to pack. Nothing is tagged yet, so a new run
+      # starts clean. Release.psm1 comes from main, since the checkout now holds the commit being released.
+      - name: Check for a newer preview
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BASE: ${{ steps.info.outputs.base }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $module = Join-Path $env:RUNNER_TEMP 'Release.psm1'
+          git show "${env:GITHUB_SHA}:build/Release.psm1" > $module
+          Import-Module $module
+          $tags = @(gh release list --repo $env:GITHUB_REPOSITORY --limit 1000 --json tagName | ConvertFrom-Json | ForEach-Object { $_.tagName })
+          $previews = @(Select-CyclePreviews -Tags $tags -Base $env:BASE.Substring(1))
+          $version = Get-CycleVersion -Version $env:VERSION -PreviewVersions $previews
+          if ($version -ne $env:VERSION) {
+            throw "A preview with a higher version came out while this run was building, so this release would " +
+              "have to be $version, not $env:VERSION. Press Release again."
+          }
+
       - name: Tag
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
@@ -210,7 +230,7 @@ jobs:
           gh release edit $env:TAG --repo $env:GITHUB_REPOSITORY --draft=false --latest
 
   # A separate job, so a failure here can be re-run on its own with "Re-run failed jobs". Running the whole
-  # workflow again would stop at "Nothing to release", since the new release is now the base.
+  # workflow again would stop before building, since the new release is now the base.
   clean-up:
     needs: release
     runs-on: ubuntu-latest
@@ -221,7 +241,10 @@ jobs:
       VERSION: ${{ needs.release.outputs.version }}
       COMMIT: ${{ needs.release.outputs.commit }}
     steps:
+      # The whole history, so the last step can compare the released commit with main.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       # Preview installs move to the stable release on their next check, since 1.2.0 is newer than 1.2.0-next.7.
       - name: Delete the previews it replaces
@@ -240,15 +263,28 @@ jobs:
           }
 
       # When an older preview was released on purpose, main holds changes the stable release lacks. A new preview
-      # brings them back to preview installs, which just moved to the stable release. Asks GitHub for main instead
-      # of the checkout, which holds main as it was when the run started.
+      # brings them back to preview installs, which just moved to the stable release. Only changes to what ships
+      # count: the paths are the ones in the push filter of preview.yml. Fetches main again, since the checkout
+      # holds main as it was when the run started.
       - name: Back to previews
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          $main = (git ls-remote origin refs/heads/main) -split "`t" | Select-Object -First 1
-          if ($main -ne $env:COMMIT) {
+          git fetch --quiet origin refs/heads/main
+          $main = git rev-parse FETCH_HEAD
+          $PSNativeCommandUseErrorActionPreference = $false
+          git diff --quiet $env:COMMIT $main -- src build Directory.Build.props global.json LICENSE `
+            THIRD-PARTY-NOTICES.txt DOTNET-THIRD-PARTY-NOTICES.txt .github/workflows/preview.yml
+          $diff = $LASTEXITCODE
+          $PSNativeCommandUseErrorActionPreference = $true
+          # git diff --quiet ends with 1 when something changed and with more than 1 when it failed.
+          if ($diff -gt 1) { throw "git diff $env:COMMIT $main failed." }
+          if ($diff -eq 1) {
             gh workflow run preview.yml --repo $env:GITHUB_REPOSITORY --ref main
             "Started a preview build of main ($main)." >> $env:GITHUB_STEP_SUMMARY
           }
+          else {
+            "Nothing that ships changed on main since $env:COMMIT, so no new preview." >> $env:GITHUB_STEP_SUMMARY
+          }
+          exit 0

@@ -14,7 +14,7 @@ $PSNativeCommandUseErrorActionPreference = $true
 Import-Module (Join-Path $PSScriptRoot 'Release.psm1') -Force
 
 function Get-Releases {
-    $json = gh release list --repo $Repo --limit 100 --json tagName,isDraft,isPrerelease
+    $json = gh release list --repo $Repo --limit 1000 --json tagName,isDraft,isPrerelease
     return @($json | ConvertFrom-Json)
 }
 
@@ -50,10 +50,7 @@ $base = ($stable | ForEach-Object { $_.tagName.Substring(1) } | Sort-Object -Pro
 $baseTag = "v$base"
 
 # Previews of this cycle, drafts included, so the version never goes back.
-$previewVersions = @($releases |
-    Where-Object { $_.tagName -match '^v\d+\.\d+\.\d+-next\.\d+$' } |
-    ForEach-Object { $_.tagName.Substring(1) } |
-    Where-Object { (Compare-SemVer -A $_ -B $base) -gt 0 })
+$previewVersions = @(Select-CyclePreviews -Tags @($releases | ForEach-Object { $_.tagName }) -Base $base)
 
 # Walk the commits since the base and find the pull request behind each one.
 $shas = @(git rev-list --reverse "$baseTag..$Commit")
