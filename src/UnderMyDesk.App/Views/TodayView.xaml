@@ -62,8 +62,10 @@
                                 </Style.Triggers>
                             </Style>
                         </Grid.Style>
-                        <c:SlatRing Value="{Binding Progress}"
+                        <!-- All slats turn gold once the goal is reached, as on the overlay. -->
+                        <c:SlatRing x:Name="Ring" Value="{Binding Progress}" GoalSweep="{Binding GoalSweep}"
                                     FillBrush="{DynamicResource Accent}" TrackBrush="{DynamicResource Track}"
+                                    GoalBrush="{DynamicResource Goal}"
                                     AutomationProperties.Name="{Binding RingName}">
                             <c:SlatRing.Style>
                                 <Style TargetType="c:SlatRing">
@@ -94,8 +96,19 @@
                                        HorizontalAlignment="Center" Style="{StaticResource Secondary}" />
                         </StackPanel>
                     </Grid>
-                    <TextBlock Text="{Binding ToGoText}" FontSize="13" Margin="0,8,0,0" HorizontalAlignment="Center"
-                               TextWrapping="Wrap" TextAlignment="Center" Style="{StaticResource Secondary}" />
+                    <TextBlock x:Name="ToGoLine" Text="{Binding ToGoText}" FontSize="13" Margin="0,8,0,0"
+                               HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Secondary}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsGoalReached}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource Goal}" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                 </StackPanel>
             </Border>
 
@@ -233,19 +246,19 @@
                         </Grid>
                     </StackPanel>
 
-                    <!-- Tiles: current walk, or the last walk of the day. Two rows of two when the four don't fit
-                         side by side. -->
+                    <!-- Tiles: the day so far, open walk included; the table below has each walk. Two rows of two
+                         when the four don't fit side by side. -->
                     <c:TileGrid x:Name="Tiles" Grid.Row="2" Margin="0,14,0,0"
                                 Visibility="{Binding ShowTiles, Converter={StaticResource Vis}}">
                         <Border Style="{StaticResource TileCard}">
                             <StackPanel>
-                                <TextBlock Text="Time" Style="{StaticResource TileLabel}" />
+                                <TextBlock Text="Time today" Style="{StaticResource TileLabel}" />
                                 <TextBlock Text="{Binding Time}" Style="{StaticResource TileValue}" />
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource TileCard}">
                             <StackPanel>
-                                <TextBlock Text="Distance" Style="{StaticResource TileLabel}" />
+                                <TextBlock Text="Distance today" Style="{StaticResource TileLabel}" />
                                 <TextBlock Style="{StaticResource TileValue}">
                                     <Run Text="{Binding Distance, Mode=OneWay}" /><Run
                                         Text="{Binding DistanceUnit, Mode=OneWay, StringFormat=' {0}'}" Style="{StaticResource UnitRun}" />
@@ -254,13 +267,13 @@
                         </Border>
                         <Border Style="{StaticResource TileCard}">
                             <StackPanel>
-                                <TextBlock Text="Steps" Style="{StaticResource TileLabel}" />
+                                <TextBlock Text="Steps today" Style="{StaticResource TileLabel}" />
                                 <TextBlock Text="{Binding WalkSteps}" Style="{StaticResource TileValue}" />
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource TileCard}">
                             <StackPanel>
-                                <TextBlock Text="Energy" Style="{StaticResource TileLabel}" />
+                                <TextBlock Text="Energy today" Style="{StaticResource TileLabel}" />
                                 <TextBlock Style="{StaticResource TileValue}">
                                     <Run Text="{Binding Energy, Mode=OneWay}" /><Run
                                         Text="{Binding EnergyUnit, Mode=OneWay, StringFormat=' {0}'}" Style="{StaticResource UnitRun}" />

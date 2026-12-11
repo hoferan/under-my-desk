@@ -117,7 +117,7 @@ public sealed partial class OverlayViewModel : ObservableObject, IDisposable
         {
             var reachedAt = GoalTime(goal);
             GoalLine = reachedAt is { } at ? $"Goal reached at {Fmt.Time(at.ToLocalTime().DateTime)}" : "Goal reached";
-            GoalNote = today.Steps > goal ? $"{Fmt.Count(today.Steps - goal, "step")} over" : "";
+            GoalNote = today.Steps > goal ? $"+{Fmt.Steps(today.Steps - goal)}" : "";
         }
         else
         {

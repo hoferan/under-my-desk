@@ -67,7 +67,7 @@ public class XamlSmokeTests
         UiThread.Layout(view);
 
         viewModel.NotWalking.Should().BeTrue("the test tracker never starts a walk");
-        viewModel.ShowTiles.Should().BeTrue("the tiles show the last walk");
+        viewModel.ShowTiles.Should().BeTrue("the tiles show the day so far");
         view.RingBox.ActualHeight.Should().Be(140);
         // The status line, the strip of the day with the time to the goal, and the tiles.
         view.LiveCard.ActualHeight.Should().BeLessThan(260);
