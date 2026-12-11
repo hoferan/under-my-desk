@@ -69,7 +69,8 @@ public class XamlSmokeTests
         viewModel.NotWalking.Should().BeTrue("the test tracker never starts a walk");
         viewModel.ShowTiles.Should().BeTrue("the tiles show the last walk");
         view.RingBox.ActualHeight.Should().Be(140);
-        view.LiveCard.ActualHeight.Should().BeLessThan(240);
+        // The status line, the strip of the day with the time to the goal, and the tiles.
+        view.LiveCard.ActualHeight.Should().BeLessThan(260);
         viewModel.Detach();
     });
 
@@ -445,7 +446,7 @@ public class XamlSmokeTests
         UiThread.Layout(history);
 
         (overlayModel.SpeedUnit, overlayModel.DistanceUnit, overlayModel.EnergyUnit).Should().Be(("km/h", "km", "kcal"));
-        (todayModel.Distance, todayModel.Energy, todayModel.SparkLabel).Should().Be(("3.22", "280", "Speed (km/h)"));
+        (todayModel.Distance, todayModel.Energy).Should().Be(("3.22", "280"));
         (todayModel.DistanceUnit, todayModel.EnergyUnit).Should().Be(("km", "kcal"));
         historyModel.Tiles[1].Should().Be(new TotalTile("Distance", "3.2", "km"));
 
@@ -455,7 +456,7 @@ public class XamlSmokeTests
 
         (overlayModel.Speed, overlayModel.SpeedUnit).Should().Be(("0.0", "mph"));
         (overlayModel.DistanceUnit, overlayModel.EnergyUnit).Should().Be(("mi", "beers"));
-        (todayModel.SpeedUnit, todayModel.SparkLabel).Should().Be(("mph", "Speed (mph)"));
+        todayModel.SpeedUnit.Should().Be("mph");
         (todayModel.DistanceUnit, todayModel.EnergyUnit).Should().Be(("mi", "beers"));
         (todayModel.Walks.DistanceLabel, todayModel.Walks.EnergyLabel).Should().Be(("Distance (mi)", "Energy (beers)"));
         (todayModel.Distance, todayModel.Energy).Should().Be(("2.00", "2.0"));

@@ -77,6 +77,17 @@ public class FmtTests
         Fmt.Time(new TimeOnly(18, 5), C(culture)).Should().Be(evening);
     }
 
+    [Theory]
+    [InlineData("en-US", 8, "8 AM")]
+    [InlineData("en-US", 12, "12 PM")]
+    [InlineData("en-US", 18, "6 PM")]
+    [InlineData("en-US", 0, "12 AM")]
+    [InlineData("de-CH", 8, "08")]
+    [InlineData("de-CH", 18, "18")]
+    [InlineData("fr-CH", 8, "08")]
+    public void Hours_follow_the_clock_of_the_region(string culture, int hour, string expected) =>
+        Fmt.Hour(hour, C(culture)).Should().Be(expected);
+
     [Fact]
     public void AM_and_PM_stay_English()
     {

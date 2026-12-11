@@ -26,7 +26,7 @@ public sealed class TrackerService : ObservableObject, IAsyncDisposable
     readonly IClock _clock;
     readonly DispatcherTimer _timer;
     readonly FrameWatch _frames;
-    // The pad service's view; Connected also needs recent frames.
+    // The pad service's view; during a walk Connected also needs recent frames.
     bool _padConnected;
     SessionTracker _tracker;
     // The pad whose counters _tracker follows. Null until a pad connects, unless an open walk named its pad.
@@ -138,6 +138,9 @@ public sealed class TrackerService : ObservableObject, IAsyncDisposable
     /// <summary>The local day that <see cref="Today"/> and <see cref="TodayWalks"/> describe.</summary>
     public DateOnly Day => _savedDay;
 
+    /// <summary>The time now, from the clock the tracker runs on.</summary>
+    public DateTimeOffset Now => _clock.Now;
+
     /// <summary>
     /// Today's walks ordered by start, with the open walk's live values in place of its saved copy. Raises a change
     /// only when the list content differs.
@@ -148,7 +151,10 @@ public sealed class TrackerService : ObservableObject, IAsyncDisposable
         private set => SetProperty(ref _todayWalks, value);
     }
 
-    /// <summary>A pad is connected and has sent a frame within <see cref="FrameWatch.StaleAfter"/>.</summary>
+    /// <summary>
+    /// A pad is connected and, while a walk is open, has sent a frame within <see cref="FrameWatch.StaleAfter"/>.
+    /// Without a walk the link alone counts: an idle pad may send nothing at all.
+    /// </summary>
     public bool Connected
     {
         get => _connected;
@@ -453,7 +459,7 @@ public sealed class TrackerService : ObservableObject, IAsyncDisposable
             if (!_padConnected)
                 _frames.Connected();
             _padConnected = true;
-            Connected = !_frames.IsStale;
+            Connected = !FramesStopped;
             if (FollowPad(pad.Address))
                 Refresh();
             return;
@@ -465,6 +471,9 @@ public sealed class TrackerService : ObservableObject, IAsyncDisposable
         // A frame from before the drop must not count as live once the next connection is up.
         Live = null;
     }
+
+    // No frame for a while during a walk. Without a walk an idle pad may send nothing, so silence is normal then.
+    bool FramesStopped => _tracker.Current is not null && _frames.IsStale;
 
     void UpdateConnectionStatus() => ConnectionStatus = ComputeConnectionStatus();
 
@@ -504,7 +513,7 @@ public sealed class TrackerService : ObservableObject, IAsyncDisposable
             return;
         // Windows can be slow to report a dropped link, for example after sleep. Live data that stopped coming is
         // shown as gone, while the walk still ends by the pause rule.
-        if (Connected && _frames.IsStale)
+        if (Connected && FramesStopped)
         {
             Log.Write($"no frame from the pad for {FrameWatch.StaleAfter.TotalSeconds:0} s");
             Connected = false;
