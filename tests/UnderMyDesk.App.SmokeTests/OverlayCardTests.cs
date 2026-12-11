@@ -339,7 +339,7 @@ public class OverlayCardTests
         if (SystemParameters.ClientAreaAnimation)
             overlay.Ring.HasAnimatedProperties.Should().BeTrue("the slats turn gold in one sweep");
         model.GoalLine.Should().Be("Goal reached at 10:00");
-        model.GoalNote.Should().Be("10 steps over");
+        model.GoalNote.Should().Be("+10");
         UiThread.WaitUntil(() => overlay.Ring.GoalSweep == 1);
         overlay.Ring.GoalSweep.Should().Be(1);
         overlay.Close();
@@ -365,7 +365,7 @@ public class OverlayCardTests
         // 200 of the 400 steps between the samples at 90 and 95 minutes.
         model.GoalLine.Should().Be(
             $"Goal reached at {start.AddMinutes(92.5).ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture)}");
-        model.GoalNote.Should().Be("500 steps over");
+        model.GoalNote.Should().Be("+500");
         overlay.Close();
     });
 }

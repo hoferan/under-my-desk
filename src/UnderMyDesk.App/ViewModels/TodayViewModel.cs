@@ -25,6 +25,7 @@ public sealed partial class TodayViewModel : ObservableObject
     [ObservableProperty] string _toGoText = "";
     [ObservableProperty] string _ringName = "";
     [ObservableProperty] double _progress;
+    [ObservableProperty] bool _isGoalReached;
 
     [ObservableProperty] bool _hasWalk;
     [ObservableProperty] bool _isRunning;
@@ -86,6 +87,11 @@ public sealed partial class TodayViewModel : ObservableObject
 
     partial void OnHasTimelineChanged(bool value) => OnPropertyChanged(nameof(ShowLiveRow));
 
+    /// <summary>The share of gold slats: all of them once today's steps reach the goal.</summary>
+    public double GoalSweep => IsGoalReached ? 1 : 0;
+
+    partial void OnIsGoalReachedChanged(bool value) => OnPropertyChanged(nameof(GoalSweep));
+
     public void Attach()
     {
         if (_attached)
@@ -121,7 +127,10 @@ public sealed partial class TodayViewModel : ObservableObject
         GoalLabel = $"of {Fmt.Steps(goal)} steps";
         var mark = $"Each mark is {Fmt.Count(goal / 100, "step")}.";
         var remaining = goal - today.Steps;
-        ToGoText = remaining > 0 ? $"{Fmt.Steps(remaining)} to go. {mark}" : $"Goal reached. {mark}";
+        IsGoalReached = remaining <= 0;
+        ToGoText = !IsGoalReached ? $"{Fmt.Steps(remaining)} to go. {mark}"
+            : remaining < 0 ? $"Goal reached, {Fmt.Steps(-remaining)} steps over."
+            : "Goal reached.";
         RingName = $"{Steps} {GoalLabel}";
         Progress = StatsCalculator.GoalProgress(today.Steps, goal);
 
@@ -145,14 +154,15 @@ public sealed partial class TodayViewModel : ObservableObject
         DistanceUnit = units.DistanceLabel;
         EnergyUnit = units.EnergyLabel;
 
-        var shown = walk ?? walks.LastOrDefault();
-        ShowTiles = shown is not null;
-        NoWalksYet = shown is null;
-        LastWalkText = walk is null && shown is not null ? $"last walk {WalkRowViewModel.RangeText(shown)}" : "";
-        Time = Fmt.Duration(shown?.ElapsedSec ?? 0);
-        Distance = units.FormatDistance(shown?.DistanceM ?? 0);
-        WalkSteps = Fmt.Steps(shown?.Steps ?? 0);
-        Energy = units.FormatEnergy(shown?.Kcal ?? 0);
+        // The tiles add up the day, open walk included; the table below has each walk.
+        var last = walks.LastOrDefault();
+        ShowTiles = walk is not null || last is not null;
+        NoWalksYet = !ShowTiles;
+        LastWalkText = walk is null && last is not null ? $"last walk {WalkRowViewModel.RangeText(last)}" : "";
+        Time = Fmt.Duration(today.ElapsedSec);
+        Distance = units.FormatDistance(today.DistanceM);
+        WalkSteps = Fmt.Steps(today.Steps);
+        Energy = units.FormatEnergy(today.Kcal);
 
         Walks.Sync(walks, units, IsConnectionLost);
         UpdateTimeline();
