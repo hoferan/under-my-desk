@@ -288,6 +288,28 @@ public class TrackerServiceTests
     });
 
     [Fact]
+    public void A_quiet_pad_without_a_walk_stays_connected() => UiThread.Run(() =>
+    {
+        var clock = new TestClock(Local(10));
+        var tracker = UiThread.NewTracker([UiThread.Urtm028], clock);
+        tracker.Pads.OnConnectionChanged(Home);
+
+        // The URTM028 often sends nothing while its belt is stopped, right after connecting or after a walk.
+        clock.Now += FrameWatch.StaleAfter + TimeSpan.FromSeconds(30);
+        tracker.OnTick();
+
+        tracker.Connected.Should().BeTrue();
+        tracker.ConnectionStatus.State.Should().Be(PadState.Connected);
+
+        tracker.Pads.OnFrame(Home, new PadFrame(PadStatus.Idle, 0, 0, 0, 0, 0));
+        clock.Now += FrameWatch.StaleAfter + TimeSpan.FromSeconds(30);
+        tracker.OnTick();
+
+        tracker.Connected.Should().BeTrue();
+        tracker.ConnectionStatus.State.Should().Be(PadState.Connected);
+    });
+
+    [Fact]
     public void Suspend_saves_the_open_walk_as_it_is_now() => UiThread.Run(() =>
     {
         var clock = new TestClock(Local(10));

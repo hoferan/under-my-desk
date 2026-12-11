@@ -62,6 +62,16 @@ public sealed class TimeToGoal
         return _shown;
     }
 
+    /// <summary>
+    /// Minutes to the goal at the day's pace so far: <paramref name="steps"/> over <paramref name="walkedSec"/> of belt
+    /// time, rounded like <see cref="Update"/>. Null once the goal is reached or before <see cref="WarmUpSec"/> of
+    /// walking.
+    /// </summary>
+    public static int? AtPace(int steps, int walkedSec, int stepsLeft) =>
+        stepsLeft <= 0 || walkedSec < WarmUpSec || steps <= 0
+            ? null
+            : Round(stepsLeft * walkedSec / (double)steps / 60);
+
     /// <summary>"about 37 min", "about 1 h", "about 1 h 05 min"</summary>
     public static string Format(int minutes) =>
         minutes < 60 ? string.Create(CultureInfo.InvariantCulture, $"about {minutes} min")

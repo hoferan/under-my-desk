@@ -13,12 +13,11 @@ namespace UnderMyDesk.App.ViewModels;
 /// <summary>Display strings and state for the Today view. Call <see cref="Attach"/>/<see cref="Detach"/> as the view shows and hides.</summary>
 public sealed partial class TodayViewModel : ObservableObject
 {
-    static readonly TimeSpan SparkWindow = TimeSpan.FromMinutes(20);
-
     readonly TrackerService _tracker;
-    readonly DispatcherTimer _sparkTimer;
+    // Moves the tick for the time now while nothing else changes.
+    readonly DispatcherTimer _clockTimer;
+    readonly TimeToGoal _timeToGoal = new();
     bool _attached;
-    long _sparkWalkId = -1;
 
     [ObservableProperty] string _dateText = "";
     [ObservableProperty] string _steps = "0";
@@ -41,9 +40,6 @@ public sealed partial class TodayViewModel : ObservableObject
     [ObservableProperty] bool _hasPadName;
     [ObservableProperty] string _speed = "0.0";
     [ObservableProperty] string _speedUnit = "";
-    [ObservableProperty] string _sparkLabel = "";
-    [ObservableProperty] string _sparkStart = "20 min ago";
-    [ObservableProperty] string _sparkEnd = "now";
 
     [ObservableProperty] bool _showTiles;
     [ObservableProperty] bool _noWalksYet;
@@ -54,9 +50,11 @@ public sealed partial class TodayViewModel : ObservableObject
     [ObservableProperty] string _distanceUnit = "";
     [ObservableProperty] string _energyUnit = "";
 
-    [ObservableProperty] IReadOnlyList<double> _sparkPoints = [];
-    [ObservableProperty] double _sparkMin;
-    [ObservableProperty] double _sparkMax = 1;
+    [ObservableProperty] DayTimeline? _timeline;
+    [ObservableProperty] bool _hasTimeline;
+    [ObservableProperty] string _timelineName = "";
+    [ObservableProperty] string _goalEta = "";
+    [ObservableProperty] bool _hasGoalEta;
 
     public TodayViewModel(TrackerService tracker) : this(tracker, tracker.Repository.Restore)
     {
@@ -67,8 +65,8 @@ public sealed partial class TodayViewModel : ObservableObject
     {
         _tracker = tracker;
         Walks = new WalkListViewModel(tracker, restore, tracker.ReloadToday);
-        _sparkTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(10) };
-        _sparkTimer.Tick += (_, _) => LoadSpark();
+        _clockTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(30) };
+        _clockTimer.Tick += (_, _) => UpdateTimeline();
         Refresh();
     }
 
@@ -77,10 +75,16 @@ public sealed partial class TodayViewModel : ObservableObject
 
     public bool NotWalking => !HasWalk;
 
-    partial void OnHasWalkChanged(bool value) => OnPropertyChanged(nameof(NotWalking));
+    /// <summary>The row with the speed, while walking, and the day's strip, once there is a walk today.</summary>
+    public bool ShowLiveRow => HasWalk || HasTimeline;
 
-    // The sparkline ends where the pad was last heard from while the connection is lost, so it loads again.
-    partial void OnIsConnectionLostChanged(bool value) => _sparkWalkId = -1;
+    partial void OnHasWalkChanged(bool value)
+    {
+        OnPropertyChanged(nameof(NotWalking));
+        OnPropertyChanged(nameof(ShowLiveRow));
+    }
+
+    partial void OnHasTimelineChanged(bool value) => OnPropertyChanged(nameof(ShowLiveRow));
 
     public void Attach()
     {
@@ -88,9 +92,8 @@ public sealed partial class TodayViewModel : ObservableObject
             return;
         _attached = true;
         _tracker.PropertyChanged += OnTrackerChanged;
-        _sparkWalkId = -1;
         Refresh();
-        _sparkTimer.Start();
+        _clockTimer.Start();
     }
 
     public void Detach()
@@ -99,17 +102,11 @@ public sealed partial class TodayViewModel : ObservableObject
             return;
         _attached = false;
         _tracker.PropertyChanged -= OnTrackerChanged;
-        _sparkTimer.Stop();
+        _clockTimer.Stop();
         Walks.ForgetUndo();
     }
 
-    void OnTrackerChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        // The sparkline holds converted speeds, so new units reload it.
-        if (e.PropertyName == nameof(TrackerService.Units))
-            _sparkWalkId = -1;
-        Refresh();
-    }
+    void OnTrackerChanged(object? sender, PropertyChangedEventArgs e) => Refresh();
 
     void Refresh()
     {
@@ -145,10 +142,6 @@ public sealed partial class TodayViewModel : ObservableObject
         HasPadName = PadName.Length > 0;
         Speed = IsConnectionLost ? "–" : units.FormatSpeed(_tracker.Live?.SpeedKmh ?? 0);
         SpeedUnit = units.SpeedLabel;
-        SparkLabel = $"Speed ({units.SpeedLabel})";
-        var lostAt = IsConnectionLost ? _tracker.ConnectionLostAt : null;
-        SparkStart = lostAt is { } end ? Fmt.Time((end - SparkWindow).ToLocalTime().DateTime) : "20 min ago";
-        SparkEnd = lostAt is { } last ? Fmt.Time(last.ToLocalTime().DateTime) : "now";
         DistanceUnit = units.DistanceLabel;
         EnergyUnit = units.EnergyLabel;
 
@@ -162,41 +155,30 @@ public sealed partial class TodayViewModel : ObservableObject
         Energy = units.FormatEnergy(shown?.Kcal ?? 0);
 
         Walks.Sync(walks, units, IsConnectionLost);
-        if (_attached && (walk?.Id ?? 0) != _sparkWalkId)
-            LoadSpark();
+        UpdateTimeline();
+        UpdateGoalEta(goal - today.Steps);
     }
 
-    void LoadSpark()
+    void UpdateTimeline()
     {
-        var walk = _tracker.CurrentWalk;
-        _sparkWalkId = walk?.Id ?? 0;
-        if (walk is not { Id: not 0 })
-        {
-            SparkPoints = [];
-            return;
-        }
-
-        List<double> speeds = [];
-        try
-        {
-            var end = _tracker.ConnectionLostAt ?? DateTimeOffset.UtcNow;
-            speeds = _tracker.Repository.GetSamples(walk.Id, end - SparkWindow)
-                .Select(s => _tracker.Units.SpeedValue(s.SpeedKmh)).ToList();
-        }
-        catch (Exception ex)
-        {
-            Log.Write($"loading speed samples failed: {ex}");
-        }
-
-        if (speeds.Count == 0)
-        {
-            SparkPoints = [];
-            return;
-        }
-        var min = Math.Max(0, Math.Floor(speeds.Min() - 0.2));
-        var max = Math.Ceiling(speeds.Max() + 0.2);
-        SparkMin = min;
-        SparkMax = Math.Max(max, min + 1);
-        SparkPoints = speeds;
+        var walks = _tracker.TodayWalks;
+        HasTimeline = walks.Count > 0;
+        Timeline = HasTimeline ? DayTimeline.Build(_tracker.Day, walks, _tracker.Now, TimeZoneInfo.Local) : null;
+        TimelineName = HasTimeline
+            ? $"Walks today: {string.Join("; ", walks.Select(w => WalkRowViewModel.RangeText(w, IsConnectionLost)))}"
+            : "";
     }
+
+    // The walk's own pace while the belt runs, as the overlay shows it; else the pace of the day so far.
+    void UpdateGoalEta(int stepsLeft)
+    {
+        var today = _tracker.Today;
+        var running = _tracker.Connected && _tracker.Live?.Status == PadStatus.Running;
+        var minutes = _timeToGoal.Update(_tracker.CurrentWalk, running, stepsLeft)
+            ?? TimeToGoal.AtPace(today.Steps, today.ElapsedSec, stepsLeft);
+        GoalEta = minutes is { } m ? $"{Capitalized(TimeToGoal.Format(m))} of walking to your goal" : "";
+        HasGoalEta = GoalEta.Length > 0;
+    }
+
+    static string Capitalized(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
 }

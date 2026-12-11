@@ -22,6 +22,8 @@ In an active scan the URTM028 advertises the local name `URTM028`. In a passive 
 
 These two writes are the only ones the app makes. It never writes to the FTMS control point (`0x2AD9`).
 
+While the belt is stopped the URTM028 often sends nothing, and the link stays up. It happens right after connecting, and from about 15 seconds after a walk ends. Frames come again once the belt starts. The app therefore treats silence as a lost pad only while a walk is open.
+
 ## Running frame
 
 19 bytes: `02 51 ST SP SP TT TT DD DD CC CC SS SS 00 00 00 00 XX 03`. Multi-byte fields are little-endian u16.

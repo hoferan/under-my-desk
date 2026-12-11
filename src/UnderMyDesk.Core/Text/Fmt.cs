@@ -44,6 +44,18 @@ public static class Fmt
         return time.ToString(format.ShortTimePattern, format);
     }
 
+    /// <summary>
+    /// A whole hour for a time axis, on the culture's clock: "08" and "18" on a 24-hour clock, "8 AM" and "6 PM" on a
+    /// 12-hour one.
+    /// </summary>
+    public static string Hour(int hour, IFormatProvider? culture = null)
+    {
+        var pattern = DateTimeFormatInfo.GetInstance(culture).ShortTimePattern;
+        if (pattern.Contains('h'))
+            return string.Create(English, $"{(hour % 12 == 0 ? 12 : hour % 12)} {(hour % 24 < 12 ? "AM" : "PM")}");
+        return hour.ToString(pattern.Contains("HH") ? "00" : "0", English);
+    }
+
     /// <inheritdoc cref="Time(DateTime, IFormatProvider?)"/>
     public static string Time(TimeOnly time, IFormatProvider? culture = null) =>
         Time(DateTime.MinValue.Add(time.ToTimeSpan()), culture);

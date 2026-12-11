@@ -130,6 +130,21 @@ public class TimeToGoalTests
     }
 
     [Theory]
+    [InlineData(3000, 1800, 7000, 70)] // 100 steps a minute
+    [InlineData(3000, 1800, 3740, 37)]
+    [InlineData(3000, 1800, 20, 1)]
+    public void Today_pace_is_steps_per_minute_of_belt_time(int steps, int sec, int stepsLeft, int expected) =>
+        TimeToGoal.AtPace(steps, sec, stepsLeft).Should().Be(expected);
+
+    [Theory]
+    [InlineData(3000, 1800, 0)] // goal reached
+    [InlineData(3000, 1800, -50)]
+    [InlineData(200, 119, 5000)] // too little walking to know the pace
+    [InlineData(0, 600, 5000)]
+    public void No_estimate_from_today_pace(int steps, int sec, int stepsLeft) =>
+        TimeToGoal.AtPace(steps, sec, stepsLeft).Should().BeNull();
+
+    [Theory]
     [InlineData(1, "about 1 min")]
     [InlineData(37, "about 37 min")]
     [InlineData(60, "about 1 h")]

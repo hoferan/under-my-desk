@@ -1,10 +1,12 @@
 using System.Windows;
+using System.Windows.Controls;
 using FluentAssertions;
 using UnderMyDesk.App.Services;
 using UnderMyDesk.App.ViewModels;
 using UnderMyDesk.App.Views;
 using UnderMyDesk.Core.Pads;
 using UnderMyDesk.Core.Sessions;
+using UnderMyDesk.Core.Stats;
 
 namespace UnderMyDesk.App.SmokeTests;
 
@@ -115,13 +117,12 @@ public class PadStateViewTests
     });
 
     [Fact]
-    public void While_the_connection_is_lost_the_sparkline_ends_at_the_last_frame() => UiThread.Run(() =>
+    public void While_the_connection_is_lost_the_strip_ends_the_walk_at_its_last_step() => UiThread.Run(() =>
     {
         UiThread.UseTheme("Light");
         var clock = new TestClock(new DateTimeOffset(DateTime.Today.AddHours(10).AddMinutes(20)));
         var tracker = UiThread.NewTracker([UiThread.Urtm028], clock);
         tracker.Pads.OnConnectionChanged(Home);
-        // Two minutes at 3.0 km/h, a sample every ten seconds.
         for (var sec = 1; sec <= 120; sec++)
         {
             clock.Now += TimeSpan.FromSeconds(1);
@@ -130,16 +131,66 @@ public class PadStateViewTests
         var view = new TodayView(tracker);
         var model = (TodayViewModel)view.DataContext;
         model.Attach();
-        (model.SparkStart, model.SparkEnd).Should().Be(("20 min ago", "now"));
+        UiThread.Layout(view);
+        view.LiveRow.Visibility.Should().Be(Visibility.Visible);
+        view.Strip.Visibility.Should().Be(Visibility.Visible);
+        var lastStep = 10 + 22 / 60.0;
+        model.Timeline!.Bars.Should().ContainSingle().Which.To.Should().BeApproximately(lastStep, 1e-6);
 
-        clock.Now += TimeSpan.FromSeconds(2);
+        clock.Now += TimeSpan.FromMinutes(3);
         tracker.Pads.OnConnectionChanged(null);
         UiThread.Layout(view);
 
         model.IsConnectionLost.Should().BeTrue();
-        model.SparkPoints.Should().HaveCount(12).And.OnlyContain(speed => speed == 3.0);
-        (model.SparkStart, model.SparkEnd).Should().Be(("10:02", "10:22"));
+        var bar = model.Timeline!.Bars.Should().ContainSingle().Subject;
+        bar.Open.Should().BeTrue();
+        bar.To.Should().BeApproximately(lastStep, 1e-6);
+        model.Timeline.Now.Should().BeApproximately(10 + 25 / 60.0, 1e-6);
+        model.TimelineName.Should().Be("Walks today: 10:20, connection lost");
         view.SpeedText.Foreground.Should().BeSameAs(Application.Current.FindResource("Text2"));
+        model.Detach();
+    });
+
+    [Fact]
+    public void Without_a_walk_today_there_is_no_strip() => UiThread.Run(() =>
+    {
+        UiThread.UseTheme("Light");
+        var tracker = UiThread.NewTracker([UiThread.Urtm028]);
+        var view = new TodayView(tracker);
+        var model = (TodayViewModel)view.DataContext;
+        model.Attach();
+        UiThread.Layout(view);
+
+        (model.HasTimeline, model.HasGoalEta).Should().Be((false, false));
+        view.LiveRow.Visibility.Should().Be(Visibility.Collapsed);
+        model.Detach();
+    });
+
+    [Fact]
+    public void Between_walks_the_strip_shows_and_the_goal_time_comes_from_the_day() => UiThread.Run(() =>
+    {
+        UiThread.UseTheme("Light");
+        var clock = new TestClock(new DateTimeOffset(DateTime.Today.AddHours(15)));
+        var tracker = UiThread.NewTracker([UiThread.Urtm028], clock);
+        // 3,000 steps in 30 minutes: 100 a minute, so the 7,000 left take 70 minutes.
+        tracker.Repository.Insert(new Walk(0, clock.Now.AddHours(-5), clock.Now.AddHours(-4.5), 1800, 2100, 3000, 120));
+        tracker.ReloadToday();
+        var view = new TodayView(tracker);
+        var model = (TodayViewModel)view.DataContext;
+        model.Attach();
+        UiThread.Layout(view);
+
+        view.LiveRow.Visibility.Should().Be(Visibility.Visible);
+        view.Strip.Visibility.Should().Be(Visibility.Visible);
+        view.SpeedText.Parent.Should().BeOfType<TextBlock>().Which.Visibility.Should().Be(Visibility.Collapsed);
+        model.Timeline!.Bars.Should().Equal(new TimelineBar(10, 10.5, false));
+        (model.Timeline.Start, model.Timeline.End).Should().Be((8, 18));
+        model.GoalEta.Should().Be("About 1 h 10 min of walking to your goal");
+        view.GoalEtaText.Visibility.Should().Be(Visibility.Visible);
+
+        tracker.SetDailyGoal(3000);
+        UiThread.Layout(view);
+        model.HasGoalEta.Should().BeFalse("the goal is reached");
         model.Detach();
     });
 

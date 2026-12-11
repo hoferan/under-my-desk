@@ -183,58 +183,55 @@
                                    VerticalAlignment="Center" Style="{StaticResource Secondary}"
                                    Visibility="{Binding NoWalksYet, Converter={StaticResource Vis}}" />
                     </StackPanel>
-                    <!-- Bluetooth, pad and connection state, with the one thing to do about it. -->
-                    <StackPanel x:Name="IdleStatus" Grid.Row="1" Margin="0,4,0,0"
-                                Visibility="{Binding NotWalking, Converter={StaticResource Vis}}">
-                        <TextBlock x:Name="StatusLine" Text="{Binding StatusText}" FontSize="13" TextWrapping="Wrap"
-                                   Style="{StaticResource Secondary}" />
-                        <Button x:Name="StatusActionButton" Content="{Binding StatusActionText}"
-                                Style="{StaticResource TextButton}" HorizontalAlignment="Left" Margin="-12,2,0,-6"
-                                Click="StatusAction_Click"
-                                Visibility="{Binding HasStatusAction, Converter={StaticResource Vis}}" />
-                    </StackPanel>
+                    <StackPanel Grid.Row="1">
+                        <!-- Bluetooth, pad and connection state, with the one thing to do about it. -->
+                        <StackPanel x:Name="IdleStatus" Margin="0,4,0,0"
+                                    Visibility="{Binding NotWalking, Converter={StaticResource Vis}}">
+                            <TextBlock x:Name="StatusLine" Text="{Binding StatusText}" FontSize="13" TextWrapping="Wrap"
+                                       Style="{StaticResource Secondary}" />
+                            <Button x:Name="StatusActionButton" Content="{Binding StatusActionText}"
+                                    Style="{StaticResource TextButton}" HorizontalAlignment="Left" Margin="-12,2,0,-6"
+                                    Click="StatusAction_Click"
+                                    Visibility="{Binding HasStatusAction, Converter={StaticResource Vis}}" />
+                        </StackPanel>
 
-                    <!-- Speed and sparkline -->
-                    <Grid Grid.Row="1" Margin="0,14,0,0" MinHeight="96" Visibility="{Binding HasWalk, Converter={StaticResource Vis}}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock VerticalAlignment="Bottom" Margin="0,0,20,0">
-                            <!-- While the connection is lost, the dash holds the place of the speed. -->
-                            <Run x:Name="SpeedText" Text="{Binding Speed, Mode=OneWay}" FontFamily="{StaticResource DisplayFont}"
-                                 FontSize="72" FontWeight="Bold">
-                                <Run.Style>
-                                    <Style TargetType="Run">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsConnectionLost}" Value="True">
-                                                <Setter Property="Foreground" Value="{DynamicResource Text2}" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Run.Style>
-                            </Run>
-                            <Run Text="{Binding SpeedUnit, Mode=OneWay, StringFormat=' {0}'}" FontSize="15"
-                                 Foreground="{DynamicResource Text2}" />
-                        </TextBlock>
-                        <Grid Grid.Column="1" MinWidth="0">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="*" MinHeight="64" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <c:Sparkline Points="{Binding SparkPoints}" Min="{Binding SparkMin}" Max="{Binding SparkMax}"
-                                         StrokeBrush="{DynamicResource Accent}" FillBrush="{DynamicResource Accent}"
-                                         GridBrush="{DynamicResource Text2}"
-                                         AutomationProperties.Name="Speed over the last 20 minutes" />
-                            <!-- The middle label moves to a line of its own when the three don't fit. -->
-                            <c:SpreadRow Grid.Row="1" Margin="0,4,0,0" Spacing="4" TextElement.FontSize="11"
-                                         TextElement.Foreground="{DynamicResource Text2}">
-                                <TextBlock Text="{Binding SparkStart}" />
-                                <TextBlock Text="{Binding SparkLabel}" HorizontalAlignment="Center" />
-                                <TextBlock Text="{Binding SparkEnd}" />
-                            </c:SpreadRow>
+                        <!-- Speed while walking, and the day's walks on a strip with the time left to the goal. -->
+                        <Grid x:Name="LiveRow" Margin="0,14,0,0"
+                              Visibility="{Binding ShowLiveRow, Converter={StaticResource Vis}}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock VerticalAlignment="Bottom" Margin="0,0,24,0"
+                                       Visibility="{Binding HasWalk, Converter={StaticResource Vis}}">
+                                <!-- While the connection is lost, the dash holds the place of the speed. -->
+                                <Run x:Name="SpeedText" Text="{Binding Speed, Mode=OneWay}" FontFamily="{StaticResource DisplayFont}"
+                                     FontSize="72" FontWeight="Bold">
+                                    <Run.Style>
+                                        <Style TargetType="Run">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsConnectionLost}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource Text2}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Run.Style>
+                                </Run>
+                                <Run Text="{Binding SpeedUnit, Mode=OneWay, StringFormat=' {0}'}" FontSize="15"
+                                     Foreground="{DynamicResource Text2}" />
+                            </TextBlock>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Bottom"
+                                        Visibility="{Binding HasTimeline, Converter={StaticResource Vis}}">
+                                <c:DayStrip x:Name="Strip" Timeline="{Binding Timeline}"
+                                            TrackBrush="{DynamicResource Chip}" BarBrush="{DynamicResource Accent}"
+                                            NowBrush="{DynamicResource Text}" LabelBrush="{DynamicResource Text2}"
+                                            AutomationProperties.Name="{Binding TimelineName}" />
+                                <TextBlock x:Name="GoalEtaText" Text="{Binding GoalEta}" FontSize="13" Margin="0,8,0,0"
+                                           TextWrapping="Wrap" Style="{StaticResource Secondary}"
+                                           Visibility="{Binding HasGoalEta, Converter={StaticResource Vis}}" />
+                            </StackPanel>
                         </Grid>
-                    </Grid>
+                    </StackPanel>
 
                     <!-- Tiles: current walk, or the last walk of the day. Two rows of two when the four don't fit
                          side by side. -->

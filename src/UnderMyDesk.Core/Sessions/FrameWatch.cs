@@ -2,7 +2,7 @@ namespace UnderMyDesk.Core.Sessions;
 
 /// <summary>
 /// Notices when a connected pad stops sending frames although the link still counts as up. Pads send about one
-/// frame a second, even when idle.
+/// frame a second while the belt runs. Idle, they may send nothing at all, so callers check it only during a walk.
 /// </summary>
 public sealed class FrameWatch(IClock clock)
 {
