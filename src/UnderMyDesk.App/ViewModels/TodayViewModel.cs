@@ -29,7 +29,10 @@ public sealed partial class TodayViewModel : ObservableObject
     [ObservableProperty] string _goalLabel = "";
     [ObservableProperty] string _toGoText = "";
     [ObservableProperty] string _ringName = "";
+    /// <summary>The share of the ring's current lap: of the goal below it, of the lap past it after that.</summary>
     [ObservableProperty] double _progress;
+    /// <summary>Whole goals walked today. The ring swaps two golds every lap from the first on.</summary>
+    [ObservableProperty] int _laps;
     [ObservableProperty] bool _isGoalReached;
 
     [ObservableProperty] bool _hasWalk;
@@ -136,8 +139,10 @@ public sealed partial class TodayViewModel : ObservableObject
         ToGoText = !IsGoalReached ? $"{Fmt.Steps(remaining)} to go. {mark}"
             : remaining < 0 ? $"Goal reached, {Fmt.Steps(-remaining)} steps over."
             : "Goal reached.";
-        RingName = $"{Steps} {GoalLabel}";
-        Progress = StatsCalculator.GoalProgress(today.Steps, goal);
+        RingName = remaining < 0 ? $"{Steps} {GoalLabel}, {Fmt.Steps(-remaining)} over the goal" : $"{Steps} {GoalLabel}";
+        var laps = GoalProgress.Laps(today.Steps, goal);
+        Laps = laps.Completed;
+        Progress = laps.Completed == 0 ? StatsCalculator.GoalProgress(today.Steps, goal) : laps.Current;
 
         HasWalk = walk is not null;
         IsRunning = walk is not null && _tracker.IsRunning;
