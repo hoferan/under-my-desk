@@ -146,7 +146,8 @@ public class PadStateViewTests
         bar.Open.Should().BeTrue();
         bar.To.Should().BeApproximately(lastStep, 1e-6);
         model.Timeline.Now.Should().BeApproximately(10 + 25 / 60.0, 1e-6);
-        model.TimelineName.Should().Be("Walks today: 10:20, connection lost");
+        // The strip ends with the goal time, as the line below it estimates it.
+        model.TimelineName.Should().Be("Walks today: 10:20, connection lost. Goal at about 11:45");
         view.SpeedText.Foreground.Should().BeSameAs(Application.Current.FindResource("Text2"));
         model.Detach();
     });
