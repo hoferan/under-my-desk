@@ -62,10 +62,12 @@
                                 </Style.Triggers>
                             </Style>
                         </Grid.Style>
-                        <!-- All slats turn gold once the goal is reached, as on the overlay. -->
+                        <!-- All slats turn gold once the goal is reached, as on the overlay. Past the goal each
+                             lap fills in the other gold, so the two golds swap every lap. -->
                         <c:SlatRing x:Name="Ring" Value="{Binding Progress}" GoalSweep="{Binding GoalSweep}"
+                                    Laps="{Binding Laps}"
                                     FillBrush="{DynamicResource Accent}" TrackBrush="{DynamicResource Track}"
-                                    GoalBrush="{DynamicResource Goal}"
+                                    GoalBrush="{DynamicResource Goal}" GoalAltBrush="{DynamicResource GoalAlt}"
                                     AutomationProperties.Name="{Binding RingName}">
                             <c:SlatRing.Style>
                                 <Style TargetType="c:SlatRing">

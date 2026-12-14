@@ -14,6 +14,7 @@ using UnderMyDesk.App.ViewModels;
 using UnderMyDesk.App.Views;
 using UnderMyDesk.Core.Pads;
 using UnderMyDesk.Core.Sessions;
+using UnderMyDesk.Core.Text;
 using UnderMyDesk.Core.Units;
 
 namespace UnderMyDesk.App.SmokeTests;
@@ -55,6 +56,35 @@ public class XamlSmokeTests
         viewModel.HasPadName.Should().BeTrue();
         viewModel.Detach();
     });
+
+    [Theory]
+    [InlineData("Light", 6000, 0, 0.6, "")]
+    [InlineData("Dark", 6000, 0, 0.6, "")]
+    [InlineData("Light", 10000, 1, 0, "")]
+    [InlineData("Light", 15000, 1, 0.5, ", 5000 over the goal")]
+    [InlineData("Dark", 35000, 3, 0.5, ", 25000 over the goal")]
+    public void TodayView_counts_laps_past_the_goal(string theme, int steps, int laps, double progress, string over) =>
+        UiThread.Run(() =>
+        {
+            UiThread.UseTheme(theme);
+            var tracker = UiThread.NewTracker([UiThread.Urtm028]);
+            tracker.SetDailyGoal(10000);
+            var start = new DateTimeOffset(DateTime.Today.AddMinutes(4));
+            tracker.Repository.Insert(new Walk(0, start, start.AddMinutes(90), 5400, 9000, steps, 400));
+            tracker.ReloadToday();
+            var view = new TodayView(tracker);
+            var viewModel = (TodayViewModel)view.DataContext;
+            viewModel.Attach();
+            UiThread.Layout(view);
+
+            viewModel.Laps.Should().Be(laps);
+            viewModel.Progress.Should().BeApproximately(progress, 1e-9);
+            view.Ring.Laps.Should().Be(laps);
+            view.Ring.GoalAltBrush.Should().BeSameAs(Application.Current.FindResource("GoalAlt"));
+            var tail = over.Length == 0 ? "" : $", {Fmt.Steps(steps - 10000)} over the goal";
+            viewModel.RingName.Should().Be($"{Fmt.Steps(steps)} of {Fmt.Steps(10000)} steps{tail}");
+            viewModel.Detach();
+        });
 
     [Theory]
     [MemberData(nameof(Themes))]
