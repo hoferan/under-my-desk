@@ -25,6 +25,9 @@ updates:
       # New majors are updated by hand, after reading what changed.
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # H.NotifyIcon.Wpf 2.4 has no .NET 8 build any more, only .NET 10. Stay on 2.3 until the app moves to .NET 10.
+      - dependency-name: "H.NotifyIcon.Wpf"
+        versions: [">= 2.4.0"]
 
   - package-ecosystem: nuget
     directories: ["/tests/*"]
@@ -39,3 +42,6 @@ updates:
       # New majors are updated by hand, after reading what changed.
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # The smoke tests reference the app, so this entry would bump H.NotifyIcon.Wpf as well. See above.
+      - dependency-name: "H.NotifyIcon.Wpf"
+        versions: [">= 2.4.0"]
