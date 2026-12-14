@@ -15,6 +15,8 @@
     <!-- Shapes of controls that must stand out (switch off, text box line): 3:1 or more on Surface and SurfaceBase. -->
     <SolidColorBrush x:Key="Outline" Color="#828282" />
     <SolidColorBrush x:Key="Goal" Color="#E2A13B" />
+    <!-- Past the goal the Today ring swaps Goal and GoalAlt every lap. -->
+    <SolidColorBrush x:Key="GoalAlt" Color="#FFE6B0" />
     <!-- Error text and icons; 4.5:1 or more on Bg, SurfaceBase and Surface. -->
     <SolidColorBrush x:Key="Error" Color="#FF99A4" />
     <!-- Bars below the goal: 3:1 or more on Surface, and darker than Accent. -->
