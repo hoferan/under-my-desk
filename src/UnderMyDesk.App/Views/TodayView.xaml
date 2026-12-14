@@ -238,6 +238,7 @@
                                 <c:DayStrip x:Name="Strip" Timeline="{Binding Timeline}"
                                             TrackBrush="{DynamicResource Chip}" BarBrush="{DynamicResource Accent}"
                                             NowBrush="{DynamicResource Text}" LabelBrush="{DynamicResource Text2}"
+                                            GoalBrush="{DynamicResource Goal}"
                                             AutomationProperties.Name="{Binding TimelineName}" />
                                 <TextBlock x:Name="GoalEtaText" Text="{Binding GoalEta}" FontSize="13" Margin="0,8,0,0"
                                            TextWrapping="Wrap" Style="{StaticResource Secondary}"

@@ -14,6 +14,8 @@ using UnderMyDesk.App.ViewModels;
 using UnderMyDesk.App.Views;
 using UnderMyDesk.Core.Pads;
 using UnderMyDesk.Core.Sessions;
+using UnderMyDesk.Core.Stats;
+using UnderMyDesk.Core.Text;
 using UnderMyDesk.Core.Units;
 
 namespace UnderMyDesk.App.SmokeTests;
@@ -25,6 +27,50 @@ namespace UnderMyDesk.App.SmokeTests;
 public class XamlSmokeTests
 {
     public static TheoryData<string> Themes => new() { "Light", "Dark" };
+
+    sealed class TestClock(DateTimeOffset now) : IClock
+    {
+        public DateTimeOffset Now { get; set; } = now;
+    }
+
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void TodayView_flags_the_goal_on_the_strip(string theme) => UiThread.Run(() =>
+    {
+        UiThread.UseTheme(theme);
+        DateTimeOffset At(int hour, int minute) => new(DateTime.Today.AddHours(hour).AddMinutes(minute));
+        var tracker = UiThread.NewTracker([UiThread.Urtm028], new TestClock(At(10, 0)));
+        tracker.SetDailyGoal(10000);
+        // 3000 steps in 30 minutes: the 7000 left take 70 minutes at that pace.
+        var first = tracker.Repository.Insert(new Walk(0, At(9, 0), At(9, 30), 1800, 2400, 3000, 100));
+        tracker.ReloadToday();
+        var view = new TodayView(tracker);
+        var model = (TodayViewModel)view.DataContext;
+        model.Attach();
+        UiThread.Layout(view);
+
+        view.Strip.GoalBrush.Should().BeSameAs(Application.Current.FindResource("Goal"));
+        model.Timeline!.Goal.Should().Be(new TimelineGoal(11 + 10 / 60.0, false));
+        model.TimelineName.Should().EndWith($". Goal at about {Fmt.Time(At(11, 10).DateTime)}");
+
+        tracker.Repository.Insert(new Walk(0, At(9, 40), At(9, 55), 900, 6400, 8000, 260));
+        tracker.ReloadToday();
+        UiThread.Layout(view);
+        var reached = tracker.GoalReachedAt()!.Value;
+        model.Timeline!.Goal!.Reached.Should().BeTrue();
+        model.Timeline.Goal.At.Should().BeApproximately((reached.LocalDateTime - DateTime.Today).TotalHours, 1e-6);
+        model.TimelineName.Should().EndWith($". Goal reached at {Fmt.Time(reached.LocalDateTime)}");
+
+        // Without the first walk the goal is still reached, but later: in a third walk.
+        tracker.Repository.Insert(new Walk(0, At(9, 56), At(9, 58), 120, 4000, 5000, 160));
+        tracker.ReloadToday();
+        model.Walks.DeleteCommand.Execute(model.Walks.Rows.Single(r => r.Id == first));
+        UiThread.Layout(view);
+        var later = tracker.GoalReachedAt()!.Value;
+        later.Should().BeAfter(reached);
+        model.Timeline!.Goal!.At.Should().BeApproximately((later.LocalDateTime - DateTime.Today).TotalHours, 1e-6);
+        model.Detach();
+    });
 
     [Theory]
     [MemberData(nameof(Themes))]
