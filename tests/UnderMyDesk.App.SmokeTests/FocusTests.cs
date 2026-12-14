@@ -29,8 +29,8 @@ public class FocusTests
         style.Setters.OfType<Setter>().Single(s => s.Property == FrameworkElement.FocusVisualStyleProperty).Value;
 
     [Theory]
-    [InlineData("NavItem", "FocusRingLarge")]
-    [InlineData("NavToggle", "FocusRingLarge")]
+    [InlineData("NavItem", "FocusRingNav")]
+    [InlineData("NavToggle", "FocusRingNav")]
     [InlineData("IconButton", "FocusRing")]
     [InlineData("SegButton", "FocusRing")]
     [InlineData("OutlineButton", "FocusRingLarge")]
@@ -41,6 +41,31 @@ public class FocusTests
     {
         UiThread.UseTheme("Light");
         FocusVisualOf(Resource(style)).Should().BeSameAs(Resource(ring));
+    });
+
+    static Color ColorOf(object brush) => ((SolidColorBrush)brush).Color;
+
+    // The selected menu item's fill (NavSel) is close to the menu colour, and in the dark theme it is the Surface
+    // colour itself. The menu's ring keeps a 2 px gap in the menu colour, so it doesn't look stuck to the item.
+    [Theory]
+    [InlineData("Light")]
+    [InlineData("Dark")]
+    public void The_menu_ring_leaves_a_gap_in_the_menu_colour(string theme) => UiThread.Run(() =>
+    {
+        UiThread.UseTheme(theme);
+        var ring = new Control { Style = Resource("FocusRingNav") };
+        UiThread.Layout(ring, 160, 40);
+
+        Descendants<Grid>(ring).Single().Margin.Should().Be(new Thickness(-4));
+        var lines = Descendants<Border>(ring).ToList();
+        lines.Should().HaveCount(2);
+        ColorOf(lines[0].BorderBrush).Should().Be(ColorOf(Application.Current.FindResource("Text")));
+        lines[0].BorderThickness.Should().Be(new Thickness(2));
+        ColorOf(lines[1].BorderBrush).Should().Be(ColorOf(Application.Current.FindResource("Bg")))
+            .And.NotBe(ColorOf(Application.Current.FindResource("NavSel")));
+        lines[1].BorderThickness.Should().Be(new Thickness(2));
+        // The gap follows the item's 6 px corners.
+        lines[1].CornerRadius.Should().Be(new CornerRadius(8));
     });
 
     [Fact]

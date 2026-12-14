@@ -41,6 +41,21 @@
             </Setter.Value>
         </Setter>
     </Style>
+    <!-- For the menu, whose items have 6 px corners. The selected item's fill is close to the menu colour, so a 1 px
+         inner ring doesn't show against it and the outer ring looks stuck to the item's edge. This ring keeps a 2 px
+         gap in the menu colour instead and sits 4 px outside. -->
+    <Style x:Key="FocusRingNav">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Grid Margin="-4" SnapsToDevicePixels="True">
+                        <Border BorderThickness="2" BorderBrush="{DynamicResource Text}" CornerRadius="10" />
+                        <Border Margin="2" BorderThickness="2" BorderBrush="{DynamicResource Bg}" CornerRadius="8" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <!-- For the switch, a pill 22 px high. -->
     <Style x:Key="FocusRingRound" BasedOn="{StaticResource FocusRing}">
         <Setter Property="Control.Tag">
@@ -86,7 +101,7 @@
     </Style>
 
     <Style x:Key="NavItem" TargetType="RadioButton">
-        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingLarge}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingNav}" />
         <Setter Property="Height" Value="40" />
         <Setter Property="Margin" Value="0,1" />
         <Setter Property="Padding" Value="12,0" />
@@ -132,7 +147,7 @@
 
     <!-- Collapses and expands the menu. Its glyph lines up with the icons of the NavItems below. -->
     <Style x:Key="NavToggle" TargetType="Button">
-        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingLarge}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingNav}" />
         <Setter Property="Width" Value="40" />
         <Setter Property="Height" Value="40" />
         <Setter Property="HorizontalAlignment" Value="Left" />
