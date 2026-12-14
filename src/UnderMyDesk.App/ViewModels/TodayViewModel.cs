@@ -17,6 +17,11 @@ public sealed partial class TodayViewModel : ObservableObject
     // Moves the tick for the time now while nothing else changes.
     readonly DispatcherTimer _clockTimer;
     readonly TimeToGoal _timeToGoal = new();
+    // Minutes of walking to the goal, for the flag on the strip; null without an estimate.
+    int? _goalMinutes;
+    // When the goal was reached, from the database. Asked again only when the day, the goal or today's walks change.
+    DateTimeOffset? _goalReachedAt;
+    string? _goalReachedWalks;
     bool _attached;
 
     [ObservableProperty] string _dateText = "";
@@ -170,17 +175,40 @@ public sealed partial class TodayViewModel : ObservableObject
         Energy = units.FormatEnergy(today.Kcal);
 
         Walks.Sync(walks, units, IsConnectionLost);
-        UpdateTimeline();
         UpdateGoalEta(goal - today.Steps);
+        UpdateGoalReached(walks, goal);
+        UpdateTimeline();
+    }
+
+    // GoalReachedAt reads the samples, so it runs when the goal becomes reached or a walk comes or goes, not on
+    // every update of the walk going on.
+    void UpdateGoalReached(IReadOnlyList<Walk> walks, int goal)
+    {
+        if (!IsGoalReached)
+        {
+            (_goalReachedAt, _goalReachedWalks) = (null, null);
+            return;
+        }
+        var key = $"{_tracker.Day}|{goal}|{string.Join(",", walks.Select(w => w.Id))}";
+        if (_goalReachedAt is not null && key == _goalReachedWalks)
+            return;
+        (_goalReachedAt, _goalReachedWalks) = (_tracker.GoalReachedAt(), key);
     }
 
     void UpdateTimeline()
     {
         var walks = _tracker.TodayWalks;
         HasTimeline = walks.Count > 0;
-        Timeline = HasTimeline ? DayTimeline.Build(_tracker.Day, walks, _tracker.Now, TimeZoneInfo.Local) : null;
+        // Between walks the estimate counts from now, so the flag moves on with the clock.
+        var goalAt = _goalReachedAt ?? (_goalMinutes is { } m ? _tracker.Now.AddMinutes(m) : null);
+        Timeline = HasTimeline
+            ? DayTimeline.Build(_tracker.Day, walks, _tracker.Now, TimeZoneInfo.Local, goalAt, _goalReachedAt is not null)
+            : null;
+        var goalText = Timeline?.Goal is { } flag && goalAt is { } at
+            ? flag.Reached ? $". Goal reached at {Fmt.Time(at.LocalDateTime)}" : $". Goal at about {Fmt.Time(at.LocalDateTime)}"
+            : "";
         TimelineName = HasTimeline
-            ? $"Walks today: {string.Join("; ", walks.Select(w => WalkRowViewModel.RangeText(w, IsConnectionLost)))}"
+            ? $"Walks today: {string.Join("; ", walks.Select(w => WalkRowViewModel.RangeText(w, IsConnectionLost)))}{goalText}"
             : "";
     }
 
@@ -191,6 +219,7 @@ public sealed partial class TodayViewModel : ObservableObject
         var running = _tracker.Connected && _tracker.Live?.Status == PadStatus.Running;
         var minutes = _timeToGoal.Update(_tracker.CurrentWalk, running, stepsLeft)
             ?? TimeToGoal.AtPace(today.Steps, today.ElapsedSec, stepsLeft);
+        _goalMinutes = minutes;
         GoalEta = minutes is { } m ? $"{Capitalized(TimeToGoal.Format(m))} of walking to your goal" : "";
         HasGoalEta = GoalEta.Length > 0;
     }

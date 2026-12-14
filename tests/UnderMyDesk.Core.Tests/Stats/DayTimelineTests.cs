@@ -78,4 +78,44 @@ public class DayTimelineTests
     [InlineData(21, 1)]
     public void Position_is_the_share_of_the_strip(double hour, double expected) =>
         Build(At(10)).Position(hour).Should().Be(expected);
+
+    static DayTimeline WithGoal(DateTimeOffset now, DateTimeOffset goalAt, bool reached = false) =>
+        DayTimeline.Build(Day, [Closed(At(9), At(9, 30))], now, Zone, goalAt, reached);
+
+    [Fact]
+    public void Without_a_goal_time_there_is_no_mark() =>
+        Build(At(10)).Goal.Should().BeNull();
+
+    [Fact]
+    public void A_goal_later_today_is_marked_and_widens_the_strip()
+    {
+        var timeline = WithGoal(At(17, 30), At(18, 40));
+
+        timeline.Goal!.At.Should().BeApproximately(18 + 40 / 60.0, 1e-9);
+        timeline.Goal.Reached.Should().BeFalse();
+        timeline.End.Should().Be(19);
+    }
+
+    [Fact]
+    public void A_goal_past_midnight_is_not_marked()
+    {
+        var timeline = WithGoal(At(23, 30), At(23, 30).AddHours(1));
+
+        timeline.Goal.Should().BeNull();
+        timeline.End.Should().Be(24);
+    }
+
+    [Fact]
+    public void A_reached_goal_keeps_its_time()
+    {
+        var timeline = WithGoal(At(15), At(11, 40), reached: true);
+
+        timeline.Goal!.At.Should().BeApproximately(11 + 40 / 60.0, 1e-9);
+        timeline.Goal.Reached.Should().BeTrue();
+        timeline.End.Should().Be(18);
+    }
+
+    [Fact]
+    public void A_goal_reached_before_midnight_starts_at_midnight() =>
+        WithGoal(At(9), At(0).AddMinutes(-10), reached: true).Goal!.At.Should().Be(0);
 }
