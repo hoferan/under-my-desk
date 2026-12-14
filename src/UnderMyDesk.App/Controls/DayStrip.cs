@@ -97,7 +97,10 @@ public sealed class DayStrip : FrameworkElement
 
     static double NowX(DayTimeline timeline, double w) => Math.Clamp(timeline.Position(timeline.Now) * w, 1, w - 1);
 
-    /// <summary>Where the flag's pole stands on a strip <paramref name="w"/> wide; null without a goal time.</summary>
+    /// <summary>
+    /// Where the flag's pole stands on a strip <paramref name="w"/> wide; null without a goal time. The pole stays on
+    /// the strip at its time, so near the right end the pennant reaches into the card's padding.
+    /// </summary>
     internal double? FlagX(double w)
     {
         if (Timeline is not { Goal: { } goal } timeline || w <= 0)
@@ -105,7 +108,7 @@ public sealed class DayStrip : FrameworkElement
         var x = timeline.Position(goal.At) * w;
         if (!goal.Reached && NowShows(timeline))
             x = Math.Max(x, NowX(timeline, w) + FlagClearance);
-        return Math.Clamp(x, FlagLine, Math.Max(FlagLine, w - FlagWidth - 1));
+        return Math.Clamp(x, FlagLine, Math.Max(FlagLine, w - FlagLine));
     }
 
     // A pole from the top of the flag's room down through the track, and a pennant at its top pointing right.

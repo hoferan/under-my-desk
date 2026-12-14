@@ -69,6 +69,14 @@ public class XamlSmokeTests
         var later = tracker.GoalReachedAt()!.Value;
         later.Should().BeAfter(reached);
         model.Timeline!.Goal!.At.Should().BeApproximately((later.LocalDateTime - DateTime.Today).TotalHours, 1e-6);
+
+        // A higher goal that today's walks still reach is reached later.
+        tracker.SetDailyGoal(12000);
+        UiThread.Layout(view);
+        var higher = tracker.GoalReachedAt()!.Value;
+        higher.Should().BeAfter(later);
+        model.Timeline!.Goal!.At.Should().BeApproximately((higher.LocalDateTime - DateTime.Today).TotalHours, 1e-6);
+        model.TimelineName.Should().EndWith($". Goal reached at {Fmt.Time(higher.LocalDateTime)}");
         model.Detach();
     });
 

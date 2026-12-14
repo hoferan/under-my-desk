@@ -19,7 +19,7 @@ public sealed partial class TodayViewModel : ObservableObject
     readonly TimeToGoal _timeToGoal = new();
     // Minutes of walking to the goal, for the flag on the strip; null without an estimate.
     int? _goalMinutes;
-    // When the goal was reached, from the database. Asked again only when today's walks change.
+    // When the goal was reached, from the database. Asked again only when the day, the goal or today's walks change.
     DateTimeOffset? _goalReachedAt;
     string? _goalReachedWalks;
     bool _attached;
@@ -171,20 +171,20 @@ public sealed partial class TodayViewModel : ObservableObject
 
         Walks.Sync(walks, units, IsConnectionLost);
         UpdateGoalEta(goal - today.Steps);
-        UpdateGoalReached(walks);
+        UpdateGoalReached(walks, goal);
         UpdateTimeline();
     }
 
     // GoalReachedAt reads the samples, so it runs when the goal becomes reached or a walk comes or goes, not on
     // every update of the walk going on.
-    void UpdateGoalReached(IReadOnlyList<Walk> walks)
+    void UpdateGoalReached(IReadOnlyList<Walk> walks, int goal)
     {
         if (!IsGoalReached)
         {
             (_goalReachedAt, _goalReachedWalks) = (null, null);
             return;
         }
-        var key = string.Join(",", walks.Select(w => w.Id));
+        var key = $"{_tracker.Day}|{goal}|{string.Join(",", walks.Select(w => w.Id))}";
         if (_goalReachedAt is not null && key == _goalReachedWalks)
             return;
         (_goalReachedAt, _goalReachedWalks) = (_tracker.GoalReachedAt(), key);

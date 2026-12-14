@@ -26,9 +26,14 @@ public class DayStripTests
     public void A_reached_goal_is_not_moved() => UiThread.Run(() =>
         Strip(13, new TimelineGoal(13.02, true)).FlagX(500).Should().BeApproximately(251, 1e-6));
 
+    // The pole stays on the strip at its time; the pennant may reach into the card's padding on the right.
     [Fact]
-    public void The_flag_stays_inside_the_strip() => UiThread.Run(() =>
-        Strip(10, new TimelineGoal(18, false)).FlagX(500).Should().BeLessThanOrEqualTo(500 - DayStrip.FlagWidth - 1));
+    public void A_goal_at_the_end_of_the_strip_stands_at_its_time() => UiThread.Run(() =>
+        Strip(10, new TimelineGoal(18, false)).FlagX(500).Should().BeGreaterThan(500 - DayStrip.FlagWidth).And.BeLessThan(500));
+
+    [Fact]
+    public void Near_the_end_an_estimate_still_keeps_clear_of_the_now_tick() => UiThread.Run(() =>
+        Strip(17.9, new TimelineGoal(17.95, false)).FlagX(500).Should().BeGreaterThanOrEqualTo(495 + 3 - 1e-9));
 
     [Fact]
     public void The_strip_has_room_for_the_flag() => UiThread.Run(() =>
