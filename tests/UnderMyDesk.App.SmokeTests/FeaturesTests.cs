@@ -83,8 +83,10 @@ public class FeaturesTests
         AppInfo.FeedbackUrl(Weekly).Should().Be(
             "https://github.com/hoferan/under-my-desk/issues/new?template=experimental_feedback.yml&title=Feedback%3A%20Weekly%20summary");
 
+    // Updater.NotInstalled is shared, and the settings tests switch its Previews flag on the UI thread. Running here
+    // too keeps the two tests from switching it under each other.
     [Fact]
-    public void Preview_builds_do_nothing_when_the_app_is_not_installed()
+    public void Preview_builds_do_nothing_when_the_app_is_not_installed() => UiThread.Run(() =>
     {
         var updater = Updater.NotInstalled;
         try
@@ -97,7 +99,7 @@ public class FeaturesTests
         {
             updater.Previews = false;
         }
-    }
+    });
 
     [Fact]
     public void A_feed_that_cannot_be_built_leaves_the_switch_as_it_was()
