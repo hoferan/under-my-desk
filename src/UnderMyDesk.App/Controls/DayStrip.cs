@@ -8,8 +8,8 @@ using UnderMyDesk.Core.Text;
 namespace UnderMyDesk.App.Controls;
 
 /// <summary>
-/// The day's walks as bars on a rounded track, a tick at the time now, and hour labels below. Labels skip hours when
-/// they would not fit side by side.
+/// The day's walks as bars on a rounded track, a tick at the time now, a flag at the goal time, and hour labels
+/// below. Labels skip hours when they would not fit side by side.
 /// </summary>
 public sealed class DayStrip : FrameworkElement
 {
@@ -18,6 +18,13 @@ public sealed class DayStrip : FrameworkElement
     const double LabelFontSize = 11;
     const double LabelSpacing = 10;
     const double NowOverhang = 3;
+    /// <summary>The room above the track for the goal flag, kept even without a flag so the strip doesn't jump.</summary>
+    internal const double FlagRoom = 12;
+    internal const double FlagWidth = 10;
+    const double FlagHeight = 8;
+    const double FlagLine = 1.5;
+    // An estimated goal time this close to the now tick moves right, so the two don't merge.
+    const double FlagClearance = 3;
     static readonly int[] HourSteps = [1, 2, 3, 4, 6, 12];
 
     public static readonly DependencyProperty TimelineProperty = Register<DayTimeline?>(nameof(Timeline), null);
@@ -25,6 +32,7 @@ public sealed class DayStrip : FrameworkElement
     public static readonly DependencyProperty BarBrushProperty = Register<Brush?>(nameof(BarBrush), null);
     public static readonly DependencyProperty NowBrushProperty = Register<Brush?>(nameof(NowBrush), null);
     public static readonly DependencyProperty LabelBrushProperty = Register<Brush?>(nameof(LabelBrush), null);
+    public static readonly DependencyProperty GoalBrushProperty = Register<Brush?>(nameof(GoalBrush), null);
 
     static DependencyProperty Register<T>(string name, T def) =>
         DependencyProperty.Register(name, typeof(T), typeof(DayStrip),
@@ -36,9 +44,11 @@ public sealed class DayStrip : FrameworkElement
     /// <summary>The tick at the time now.</summary>
     public Brush? NowBrush { get => (Brush?)GetValue(NowBrushProperty); set => SetValue(NowBrushProperty, value); }
     public Brush? LabelBrush { get => (Brush?)GetValue(LabelBrushProperty); set => SetValue(LabelBrushProperty, value); }
+    /// <summary>The goal flag: outlined while the time is an estimate, filled once the goal is reached.</summary>
+    public Brush? GoalBrush { get => (Brush?)GetValue(GoalBrushProperty); set => SetValue(GoalBrushProperty, value); }
 
-    // The tick sticks out above the track, so the track starts a little down.
-    static double TrackTop => NowOverhang;
+    // The flag stands above the track and the tick sticks out above it, so the track starts further down.
+    static double TrackTop => FlagRoom + NowOverhang;
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -69,14 +79,50 @@ public sealed class DayStrip : FrameworkElement
             dc.DrawRoundedRectangle(BarBrush, null, new Rect(x0, TrackTop, x1 - x0, TrackHeight), radius, radius);
         }
 
-        if (timeline.Now >= timeline.Start && timeline.Now <= timeline.End && NowBrush is { } nowBrush)
+        // Under the now tick, so the tick stays visible next to a goal reached a moment ago.
+        if (FlagX(w) is { } flagX && GoalBrush is { } goalBrush)
+            DrawFlag(dc, flagX, timeline.Goal!.Reached, goalBrush);
+
+        if (NowShows(timeline) && NowBrush is { } nowBrush)
         {
-            var x = Math.Clamp(timeline.Position(timeline.Now) * w, 1, w - 1);
+            var x = NowX(timeline, w);
             var pen = new Pen(nowBrush, 2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
             dc.DrawLine(pen, new Point(x, TrackTop - NowOverhang + 1), new Point(x, TrackTop + TrackHeight + NowOverhang - 1));
         }
 
         DrawLabels(dc, timeline, w);
+    }
+
+    static bool NowShows(DayTimeline timeline) => timeline.Now >= timeline.Start && timeline.Now <= timeline.End;
+
+    static double NowX(DayTimeline timeline, double w) => Math.Clamp(timeline.Position(timeline.Now) * w, 1, w - 1);
+
+    /// <summary>Where the flag's pole stands on a strip <paramref name="w"/> wide; null without a goal time.</summary>
+    internal double? FlagX(double w)
+    {
+        if (Timeline is not { Goal: { } goal } timeline || w <= 0)
+            return null;
+        var x = timeline.Position(goal.At) * w;
+        if (!goal.Reached && NowShows(timeline))
+            x = Math.Max(x, NowX(timeline, w) + FlagClearance);
+        return Math.Clamp(x, FlagLine, Math.Max(FlagLine, w - FlagWidth - 1));
+    }
+
+    // A pole from the top of the flag's room down through the track, and a pennant at its top pointing right.
+    static void DrawFlag(DrawingContext dc, double x, bool reached, Brush brush)
+    {
+        var pen = new Pen(brush, FlagLine) { LineJoin = PenLineJoin.Round };
+        var top = FlagLine / 2;
+        dc.DrawLine(pen, new Point(x, top), new Point(x, TrackTop + TrackHeight));
+        var pennant = new StreamGeometry();
+        using (var g = pennant.Open())
+        {
+            g.BeginFigure(new Point(x, top), isFilled: true, isClosed: true);
+            g.LineTo(new Point(x + FlagWidth, top + FlagHeight / 2), isStroked: true, isSmoothJoin: false);
+            g.LineTo(new Point(x, top + FlagHeight), isStroked: true, isSmoothJoin: false);
+        }
+        pennant.Freeze();
+        dc.DrawGeometry(reached ? brush : null, pen, pennant);
     }
 
     void DrawLabels(DrawingContext dc, DayTimeline timeline, double w)
