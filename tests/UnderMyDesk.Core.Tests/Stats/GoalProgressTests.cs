@@ -41,4 +41,25 @@ public class GoalProgressTests
     public void Description_groups_the_numbers_as_the_region_does(string culture, string expected) =>
         GoalProgress.Description(7500, 10000, null, System.Globalization.CultureInfo.GetCultureInfo(culture))
             .Should().Be(expected);
+
+    [Theory]
+    [InlineData(0, 10000, 0, 0)]
+    [InlineData(6000, 10000, 0, 0.6)]
+    [InlineData(10000, 10000, 1, 0)]
+    [InlineData(15000, 10000, 1, 0.5)]
+    [InlineData(20000, 10000, 2, 0)]
+    [InlineData(35000, 10000, 3, 0.5)]
+    [InlineData(1000000, 10000, 100, 0)]
+    [InlineData(-5, 10000, 0, 0)]
+    [InlineData(500, 0, 0, 0)]
+    public void Laps_count_whole_goals_and_the_share_of_the_next(int steps, int goal, int completed, double current) =>
+        GoalProgress.Laps(steps, goal).Should().Be(new GoalLaps(completed, current));
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    [InlineData(3, true)]
+    public void The_gold_underneath_swaps_every_lap(int completed, bool goalUnderneath) =>
+        new GoalLaps(completed, 0.5).GoalUnderneath.Should().Be(goalUnderneath);
 }
