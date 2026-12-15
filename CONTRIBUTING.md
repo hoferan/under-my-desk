@@ -9,12 +9,43 @@ Thanks for taking the time. Under My Desk is a small project kept by one maintai
 - For an idea, use the feature request form. Describe what you're trying to do as well as the feature you have in mind.
 - Report security problems privately, as [SECURITY.md](SECURITY.md) describes, and not in an issue.
 
+## Build from source
+
+You need Windows 10 (19041 or later) or Windows 11 and the .NET 8 SDK. `global.json` asks for 8.0.400 or a later 8.0 SDK.
+
+```
+dotnet build UnderMyDesk.sln
+dotnet test
+```
+
+A build from source reports the version `0.0.0-dev`. The real versions come from the release workflows. Builds from source never update themselves.
+
+The solution tests cover Core and Data and run on any OS. The WPF smoke tests live in a separate project outside the solution and need Windows:
+
+```
+dotnet test tests/UnderMyDesk.App.SmokeTests
+```
+
+They create every window and view, plus the tray menu, in the light and the dark theme and lay them out. A XAML error that only shows up at runtime then fails a test before it can crash the app on start. The tests use temporary folders and never touch `%LOCALAPPDATA%\UnderMyDesk`.
+
+The same project renders the screenshots in the README. [docs/releasing.md](docs/releasing.md#screenshots) explains when and how.
+
+### Single-file exe
+
+```
+dotnet publish src/UnderMyDesk.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true
+```
+
+This produces a single `UnderMyDesk.exe`, about 80 MB, under `src/UnderMyDesk.App/bin/Release/net8.0-windows10.0.19041.0/win-x64/publish/`, with `LICENSE` and the two notice files next to it. The SQLite native library is bundled in the exe. It runs from any folder and keeps its data in the same place as the installed app, but it never updates itself. For a portable copy that does, use `UnderMyDesk.App-win-Portable.zip` from a release.
+
+To build the installer, see [docs/releasing.md](docs/releasing.md#installer).
+
 ## Pull requests
 
 For anything bigger than a small fix, open an issue first, so we can agree on the approach before you put in the work.
 
 1. Fork the repository and create a branch from `main`.
-2. Build and test as described under [Build from source](README.md#build-from-source). Before you push, run:
+2. Build and test as described under [Build from source](#build-from-source). Before you push, run:
 
    ```powershell
    dotnet build UnderMyDesk.sln -c Release -warnaserror
@@ -49,7 +80,7 @@ Anything else shows as plain text.
 
 To drop a change that isn't released yet, revert it and empty the notes of the original pull request. Reverting something that is already released is a `fix:` with notes. If you forgot the notes, edit the description. The release reads the descriptions when it runs.
 
-Merges to `main` produce preview builds, and the maintainer publishes a stable release by hand. [Releasing in the README](README.md#releasing) has the steps.
+Merges to `main` produce preview builds, and the maintainer publishes a stable release by hand. [docs/releasing.md](docs/releasing.md#releasing) has the steps.
 
 ### Feature flags
 
