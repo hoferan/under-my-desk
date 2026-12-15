@@ -22,9 +22,18 @@ public static class AppInfo
     /// own and gets the releases page.
     /// </summary>
     public static string ReleaseUrl(string version) =>
-        version == "0.0.0" || version.StartsWith("0.0.0-", StringComparison.Ordinal)
-            ? ReleasesUrl
-            : $"{ReleasesUrl}/tag/v{version}";
+        IsSourceBuild(version) ? ReleasesUrl : $"{ReleasesUrl}/tag/v{version}";
+
+    /// <summary>True for a build from source, 0.0.0-dev, as opposed to a preview or a release.</summary>
+    public static bool IsSourceBuild(string version) =>
+        version == "0.0.0" || version.StartsWith("0.0.0-", StringComparison.Ordinal);
+
+    /// <summary>
+    /// "Under My Desk", with "[DEV]" after it for a build from source, so a local run doesn't pass for the installed
+    /// app.
+    /// </summary>
+    public static string WindowTitle(string version) =>
+        IsSourceBuild(version) ? "Under My Desk [DEV]" : "Under My Desk";
 
     /// <summary>Opens the feedback form of GitHub with the title filled in for this feature.</summary>
     public static string FeedbackUrl(FeatureFlag flag) =>
