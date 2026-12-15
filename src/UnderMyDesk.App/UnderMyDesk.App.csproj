@@ -37,6 +37,13 @@
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
+  <!-- The Develop page writes test walks for local development. Only Debug builds compile it, so previews and
+       releases, and any other Release build, have none of it. -->
+  <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+    <Compile Remove="Develop\**" />
+    <Page Remove="Develop\**" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="UnderMyDesk.App.SmokeTests" />
   </ItemGroup>
