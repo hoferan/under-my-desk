@@ -189,7 +189,7 @@ public partial class MainWindow : Window
             _ => false,
         };
 
-    RadioButton? CheckedNav() => new[] { TodayNav, HistoryNav, SettingsNav }.FirstOrDefault(n => n.IsChecked == true);
+    RadioButton? CheckedNav() => NavItems.Children.OfType<RadioButton>().FirstOrDefault(n => n.IsChecked == true);
 
     void UpdateClose_Click(object sender, RoutedEventArgs e)
     {

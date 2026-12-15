@@ -14,6 +14,8 @@ internal sealed partial class DevelopViewModel : ObservableObject
 {
     const int DefaultSteps = 3000;
     const int DefaultMinutes = 30;
+    // Ten hours at a brisk pace. Keeps a day's total far from the int limit.
+    const int MaxSteps = 100_000;
     const int MaxMinutes = 600;
     const int MaxPastDays = 366;
 
@@ -69,9 +71,9 @@ internal sealed partial class DevelopViewModel : ObservableObject
             Fail("Enter the start as hours:minutes, such as 09:30.");
             return;
         }
-        if (!TryInt(Steps, 0, int.MaxValue, out var steps))
+        if (!TryInt(Steps, 0, MaxSteps, out var steps))
         {
-            Fail("Enter the steps as a whole number of 0 or more.");
+            Fail($"Enter the steps as a whole number from 0 to {Fmt.Steps(MaxSteps)}.");
             return;
         }
         if (!TryInt(Minutes, 1, MaxMinutes, out var minutes))
@@ -105,11 +107,7 @@ internal sealed partial class DevelopViewModel : ObservableObject
         }
         var today = DateOnly.FromDateTime(Local(_tracker.Now));
         var walks = TestWalks.ForPastDays(today, days, _tracker.DailyGoal, _random, TimeZoneInfo.Local);
-        if (Write(() =>
-            {
-                foreach (var walk in walks)
-                    _tracker.Repository.Insert(walk);
-            }))
+        if (Write(() => _tracker.Repository.InsertAll(walks)))
             Done($"Added {walks.Count} walks over the {days} days before today.");
     }
 
@@ -182,7 +180,9 @@ internal sealed partial class DevelopViewModel : ObservableObject
         int.TryParse(text, NumberStyles.Integer | NumberStyles.AllowThousands, CultureInfo.CurrentCulture, out value)
         && value >= min && value <= max;
 
+    // A point or a comma is the decimal separator in any regional format, so "2.4" never turns into 24.
     static bool TryDouble(string text, out double value) =>
-        double.TryParse(text, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.CurrentCulture, out value)
+        (double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out value)
+            || double.TryParse(text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out value))
         && value >= 0 && double.IsFinite(value);
 }

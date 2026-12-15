@@ -1,11 +1,14 @@
 #if DEBUG
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using FluentAssertions;
 using UnderMyDesk.App.Develop;
 using UnderMyDesk.App.Services;
 using UnderMyDesk.App.Settings;
+using UnderMyDesk.App.Theme;
 using UnderMyDesk.App.ViewModels;
 using UnderMyDesk.App.Views;
 using UnderMyDesk.Core.Sessions;
@@ -166,9 +169,13 @@ public class DevelopTests
     [Theory]
     [InlineData(nameof(DevelopViewModel.Steps), "abc")]
     [InlineData(nameof(DevelopViewModel.Steps), "-5")]
+    [InlineData(nameof(DevelopViewModel.Steps), "100001")]
     [InlineData(nameof(DevelopViewModel.Minutes), "0")]
+    [InlineData(nameof(DevelopViewModel.Minutes), "601")]
     [InlineData(nameof(DevelopViewModel.DistanceKm), "")]
+    [InlineData(nameof(DevelopViewModel.DistanceKm), "-0.1")]
     [InlineData(nameof(DevelopViewModel.Kcal), "x")]
+    [InlineData(nameof(DevelopViewModel.Kcal), "NaN")]
     [InlineData(nameof(DevelopViewModel.Day), "2026-13-01")]
     [InlineData(nameof(DevelopViewModel.StartTime), "25:00")]
     public void Bad_input_writes_nothing(string field, string value) => UiThread.Run(() =>
@@ -181,6 +188,53 @@ public class DevelopTests
         page.MessageIsError.Should().BeTrue();
         page.Message.Should().NotBeEmpty();
         TestWalks.All(tracker.Repository).Should().BeEmpty();
+    });
+
+    [Theory]
+    [InlineData(nameof(DevelopViewModel.Steps), "0")]
+    [InlineData(nameof(DevelopViewModel.Steps), "100000")]
+    [InlineData(nameof(DevelopViewModel.Minutes), "1")]
+    [InlineData(nameof(DevelopViewModel.Minutes), "600")]
+    [InlineData(nameof(DevelopViewModel.DistanceKm), "0")]
+    [InlineData(nameof(DevelopViewModel.Kcal), "0")]
+    public void The_limits_themselves_are_fine(string field, string value) => UiThread.Run(() =>
+    {
+        var (tracker, page) = Page();
+        page.Day = "2026-12-14";
+        typeof(DevelopViewModel).GetProperty(field)!.SetValue(page, value);
+
+        page.AddWalkCommand.Execute(null);
+
+        page.MessageIsError.Should().BeFalse(page.Message);
+        TestWalks.All(tracker.Repository).Should().ContainSingle();
+    });
+
+    [Theory]
+    [InlineData("de-DE", "2.4")]
+    [InlineData("de-DE", "2,4")]
+    [InlineData("en-GB", "2,4")]
+    [InlineData("en-GB", "2.4")]
+    [InlineData("fr-CH", "2.4")]
+    public void A_decimal_point_or_comma_both_mean_the_same(string culture, string km) => UiThread.Run(() =>
+    {
+        var (tracker, page) = Page();
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+        try
+        {
+            page.DistanceKm = km;
+            page.Kcal = km;
+
+            page.AddWalkCommand.Execute(null);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-GB");
+        }
+
+        page.MessageIsError.Should().BeFalse(page.Message);
+        var walk = TestWalks.All(tracker.Repository).Should().ContainSingle().Subject;
+        walk.DistanceM.Should().BeApproximately(2400, 0.001);
+        walk.Kcal.Should().BeApproximately(2.4, 0.001);
     });
 
     [Fact]
@@ -207,6 +261,21 @@ public class DevelopTests
         walks.Select(w => DateOnly.FromDateTime(w.StartedAt.ToLocalTime().DateTime)).Distinct()
             .Should().BeEquivalentTo(Enumerable.Range(1, 14).Select(i => Today.AddDays(-i)));
         page.CountText.Should().Be($"{walks.Count} test walks.");
+    });
+
+    [Theory]
+    [InlineData("1")]
+    [InlineData("366")]
+    public void Fill_takes_one_day_up_to_a_year(string days) => UiThread.Run(() =>
+    {
+        var (tracker, page) = Page();
+        page.PastDays = days;
+
+        page.FillPastDaysCommand.Execute(null);
+
+        page.MessageIsError.Should().BeFalse(page.Message);
+        TestWalks.All(tracker.Repository).Select(w => DateOnly.FromDateTime(w.StartedAt.ToLocalTime().DateTime))
+            .Distinct().Should().HaveCount(int.Parse(days));
     });
 
     [Theory]
@@ -278,6 +347,36 @@ public class DevelopTests
         var row = Grid.GetRow(window.DevelopNav);
         row.Should().Be(Grid.GetRow(window.SettingsNav) - 1);
         window.NavItems.RowDefinitions[row - 1].Height.IsStar.Should().BeTrue("the gap stays above Develop");
+        NavPane.GetGlyph(window.DevelopNav).Should().Be("");
+        window.Hide();
+    });
+
+    [Fact]
+    public void Tab_reaches_develop_before_settings() => UiThread.Run(() =>
+    {
+        UiThread.UseTheme("Light");
+        var window = Show(UiThread.NewTracker([]));
+
+        window.HistoryNav.Focus().Should().BeTrue();
+        window.HistoryNav.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+        Keyboard.FocusedElement.Should().BeSameAs(window.DevelopNav);
+        window.DevelopNav.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+        Keyboard.FocusedElement.Should().BeSameAs(window.SettingsNav);
+        window.Hide();
+    });
+
+    [Fact]
+    public void Closing_whats_new_on_the_page_puts_the_focus_on_its_menu_item() => UiThread.Run(() =>
+    {
+        UiThread.UseTheme("Light");
+        var window = Show(UiThread.NewTracker([]));
+        window.ShowSection("Develop");
+        FocusManager.SetFocusedElement(window, null);
+
+        window.ShowWhatsNew(WhatsNewNotes.ForCurrent(AppInfo.Version, ""));
+        window.CloseWhatsNew();
+
+        FocusManager.GetFocusedElement(window).Should().BeSameAs(window.DevelopNav);
         window.Hide();
     });
 
@@ -302,14 +401,12 @@ public class DevelopTests
     public void A_walk_added_on_the_page_shows_on_today_and_in_history() => UiThread.Run(() =>
     {
         UiThread.UseTheme("Light");
-        // Noon of the real day, since History pages from the real date.
-        var today = DateOnly.FromDateTime(DateTime.Now);
-        var tracker = UiThread.NewTracker([], new TestClock(At(today, 12)));
+        // Not the real date, so History must take its today from the tracker's clock as Today does.
+        var tracker = UiThread.NewTracker([], new TestClock(At(new DateOnly(2026, 6, 10), 12)));
         tracker.ReloadToday();
         var window = Show(tracker);
         window.ShowSection("Develop");
         var page = (DevelopViewModel)((DevelopView)window.SectionHost.Content).DataContext;
-        page.Day = today.ToString("yyyy-MM-dd");
         page.StartTime = "09:00";
 
         page.AddWalkCommand.Execute(null);

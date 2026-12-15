@@ -72,11 +72,5 @@ internal static class TestWalks
         repository.GetWalks(DateTimeOffset.MinValue, DateTimeOffset.MaxValue).Where(w => w.PadAddress == Marker).ToList();
 
     /// <summary>Deletes every test walk and leaves the others alone. Returns how many it deleted.</summary>
-    public static int Remove(WalkRepository repository)
-    {
-        var walks = All(repository);
-        foreach (var walk in walks)
-            repository.Delete(walk.Id);
-        return walks.Count;
-    }
+    public static int Remove(WalkRepository repository) => repository.DeleteWalksOf(Marker);
 }

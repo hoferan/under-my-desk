@@ -22,10 +22,11 @@ internal static class DevelopMenu
             Style = settingsNav.Style,
         };
         // Repair, the wrench.
-        NavPane.SetGlyph(item, "");
+        NavPane.SetGlyph(item, "\uE90F");
         item.Checked += onChecked;
         Grid.SetRow(item, row);
-        navItems.Children.Add(item);
+        // Tab follows the order of the children, so the item goes in front of Settings there too.
+        navItems.Children.Insert(navItems.Children.IndexOf(settingsNav), item);
         return item;
     }
 }
