@@ -10,7 +10,7 @@ A tracker for your walking pad.
 <p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/today-dark.png">
-    <img src="docs/images/today-light.png" width="600" alt="The Today page during a walk. A ring shows 7,850 of 10,000 steps and the pad reports 3.5 km/h. A strip of the day marks three walks and a flag at the goal, with about 23 minutes of walking to go. Tiles below show 1:24:00, 4.76 km, 7,850 steps and 236 kcal for the day, and a table lists the three walks.">
+    <img src="docs/images/today-light.png" width="600" alt="The Today page during a walk: 7,850 of 10,000 steps at 3.5 km/h, with the time, distance, steps and energy of the day and a list of its walks.">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/overlay-dark.png">

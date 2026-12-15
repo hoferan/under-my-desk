@@ -4,8 +4,8 @@ Renders the picture at the top of the README into docs/images.
 
 .DESCRIPTION
 Runs the Screenshots tests of the smoke test project, which are skipped in every other run. They lay out Today and
-the overlay with made-up walks, in the light and the dark theme, and save each as a PNG. The windows open off-screen
-for a few seconds. Run it before a release, or after changing Today or the overlay, and commit the images.
+the overlay with made-up walks, in the light and the dark theme, and save each as a PNG. The main window opens
+off-screen. The overlay shows near the top left of the screen for a second or so. Run it before a release, or after changing Today or the overlay, and commit the images.
 
 The script sits in tools/ rather than build/, because a change under build/ publishes a preview build.
 #>
