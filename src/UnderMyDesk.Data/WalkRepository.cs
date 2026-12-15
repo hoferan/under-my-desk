@@ -11,6 +11,13 @@ public sealed class WalkRepository(string dbPath)
         id, started_at, ended_at, elapsed_sec, distance_m, steps, kcal, last_active_at,
         offset_elapsed_sec, offset_distance_m, offset_steps, offset_kcal, end_reason, pad_address
         """;
+    private const string InsertSql = """
+        INSERT INTO walks (started_at, ended_at, elapsed_sec, distance_m, steps, kcal, last_active_at,
+            offset_elapsed_sec, offset_distance_m, offset_steps, offset_kcal, end_reason, pad_address)
+        VALUES ($started, $ended, $elapsed, $distance, $steps, $kcal, $lastActive,
+            $offsetElapsed, $offsetDistance, $offsetSteps, $offsetKcal, $endReason, $pad);
+        SELECT last_insert_rowid();
+        """;
     /// <summary>The database version this build writes; <see cref="EnsureCreated"/> migrates older ones.</summary>
     public const int SchemaVersion = 3;
 
@@ -55,15 +62,36 @@ public sealed class WalkRepository(string dbPath)
     {
         using var conn = Open();
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = """
-            INSERT INTO walks (started_at, ended_at, elapsed_sec, distance_m, steps, kcal, last_active_at,
-                offset_elapsed_sec, offset_distance_m, offset_steps, offset_kcal, end_reason, pad_address)
-            VALUES ($started, $ended, $elapsed, $distance, $steps, $kcal, $lastActive,
-                $offsetElapsed, $offsetDistance, $offsetSteps, $offsetKcal, $endReason, $pad);
-            SELECT last_insert_rowid();
-            """;
+        cmd.CommandText = InsertSql;
         BindWalk(cmd, w);
         return (long)cmd.ExecuteScalar()!;
+    }
+
+    /// <summary>Inserts the walks in one transaction, so either all of them are saved or none. Returns their ids.</summary>
+    public IReadOnlyList<long> InsertAll(IEnumerable<Walk> walks)
+    {
+        using var conn = Open();
+        using var tx = conn.BeginTransaction();
+        var ids = new List<long>();
+        foreach (var w in walks)
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = InsertSql;
+            BindWalk(cmd, w);
+            ids.Add((long)cmd.ExecuteScalar()!);
+        }
+        tx.Commit();
+        return ids;
+    }
+
+    /// <summary>Deletes every walk of <paramref name="pad"/>, with its samples. Returns how many walks it deleted.</summary>
+    public int DeleteWalksOf(ulong pad)
+    {
+        using var conn = Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "DELETE FROM walks WHERE pad_address = $pad;";
+        cmd.Parameters.AddWithValue("$pad", (long)pad);
+        return cmd.ExecuteNonQuery();
     }
 
     public void Update(Walk w)
@@ -112,7 +140,8 @@ public sealed class WalkRepository(string dbPath)
     /// <summary>
     /// The walk of <paramref name="pad"/> with the latest end time, or null when none has ended. Walks saved before the
     /// pad was recorded count for every pad until the first walk with a pad is saved. From then on each pad only has
-    /// its own walks, since the old ones may come from another pad's counters.
+    /// its own walks, since the old ones may come from another pad's counters. An address wider than 48 bits belongs
+    /// to no Bluetooth pad, so a walk saved with one leaves the old walks as they were.
     /// </summary>
     public Walk? GetLastEndedWalk(ulong pad)
     {
@@ -121,10 +150,12 @@ public sealed class WalkRepository(string dbPath)
         cmd.CommandText = $"""
             SELECT {WalkColumns} FROM walks
             WHERE ended_at IS NOT NULL AND (pad_address = $pad
-                OR (pad_address IS NULL AND NOT EXISTS (SELECT 1 FROM walks WHERE pad_address IS NOT NULL)))
+                OR (pad_address IS NULL AND NOT EXISTS (
+                    SELECT 1 FROM walks WHERE pad_address BETWEEN 0 AND $maxPad)))
             ORDER BY ended_at DESC, id DESC LIMIT 1;
             """;
         cmd.Parameters.AddWithValue("$pad", (long)pad);
+        cmd.Parameters.AddWithValue("$maxPad", 0xFFFF_FFFF_FFFFL);
         using var reader = cmd.ExecuteReader();
         return reader.Read() ? ReadWalk(reader) : null;
     }

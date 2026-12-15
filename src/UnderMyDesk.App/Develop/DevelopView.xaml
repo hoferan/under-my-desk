@@ -1,0 +1,134 @@
+<UserControl x:Class="UnderMyDesk.App.Develop.DevelopView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             UseLayoutRounding="True">
+    <UserControl.Resources>
+        <Style x:Key="Group" TargetType="TextBlock" BasedOn="{StaticResource SectionTitle}">
+            <Setter Property="Margin" Value="0,24,0,8" />
+        </Style>
+        <Style x:Key="Panel" TargetType="Border" BasedOn="{StaticResource Card}">
+            <Setter Property="Padding" Value="16" />
+        </Style>
+        <Style x:Key="FieldLabel" TargetType="TextBlock" BasedOn="{StaticResource Secondary}">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
+        <Style x:Key="Field" TargetType="TextBox" BasedOn="{StaticResource TextField}">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Width" Value="120" />
+        </Style>
+        <Style x:Key="FieldBlock" TargetType="StackPanel">
+            <Setter Property="Margin" Value="0,0,12,12" />
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel MaxWidth="{StaticResource PageMaxWidth}">
+            <TextBlock Text="Develop" Style="{StaticResource PageTitle}" Margin="0,0,0,24" />
+
+            <Border Style="{StaticResource InlineBar}" Padding="16,8,6,8" AutomationProperties.Name="Real history">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="&#xE7BA;" FontFamily="{StaticResource IconFont}" FontSize="14"
+                               Foreground="{DynamicResource Error}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock TextWrapping="Wrap"
+                                   Text="Walks you add here go into your real history, in the data folder that every build on this computer uses:" />
+                        <TextBlock Text="{Binding DataFolder, Mode=OneTime}" Style="{StaticResource Secondary}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Button Grid.Column="2" Content="Open folder" Style="{StaticResource TextButton}"
+                            VerticalAlignment="Center" Command="{Binding OpenDataFolderCommand}" />
+                </Grid>
+            </Border>
+
+            <TextBlock Text="Add a walk" Style="{StaticResource Group}" />
+            <Border Style="{StaticResource Panel}">
+                <StackPanel>
+                    <WrapPanel>
+                        <StackPanel Style="{StaticResource FieldBlock}">
+                            <TextBlock Text="Day (yyyy-mm-dd)" Style="{StaticResource FieldLabel}" />
+                            <TextBox Style="{StaticResource Field}" AutomationProperties.Name="Day"
+                                     Text="{Binding Day, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource FieldBlock}">
+                            <TextBlock Text="Start (hh:mm)" Style="{StaticResource FieldLabel}" />
+                            <TextBox Style="{StaticResource Field}" AutomationProperties.Name="Start"
+                                     Text="{Binding StartTime, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource FieldBlock}">
+                            <TextBlock Text="Steps" Style="{StaticResource FieldLabel}" />
+                            <TextBox Style="{StaticResource Field}" AutomationProperties.Name="Steps"
+                                     Text="{Binding Steps, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource FieldBlock}">
+                            <TextBlock Text="Minutes" Style="{StaticResource FieldLabel}" />
+                            <TextBox Style="{StaticResource Field}" AutomationProperties.Name="Minutes"
+                                     Text="{Binding Minutes, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource FieldBlock}">
+                            <TextBlock Text="Distance (km)" Style="{StaticResource FieldLabel}" />
+                            <TextBox Style="{StaticResource Field}" AutomationProperties.Name="Distance in kilometres"
+                                     Text="{Binding DistanceKm, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource FieldBlock}">
+                            <TextBlock Text="Energy (kcal)" Style="{StaticResource FieldLabel}" />
+                            <TextBox Style="{StaticResource Field}" AutomationProperties.Name="Energy in kcal"
+                                     Text="{Binding Kcal, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                    </WrapPanel>
+                    <Button Content="Add walk" Style="{StaticResource AccentButton}" HorizontalAlignment="Left"
+                            Command="{Binding AddWalkCommand}" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="Fill past days" Style="{StaticResource Group}" />
+            <Border Style="{StaticResource Panel}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Secondary}" TextWrapping="Wrap" Margin="0,0,0,12"
+                               Text="Adds one to three walks on each of that many days before today, 40 % to 140 % of your daily goal per day." />
+                    <StackPanel Orientation="Horizontal">
+                        <StackPanel>
+                            <TextBlock Text="Days" Style="{StaticResource FieldLabel}" />
+                            <TextBox Style="{StaticResource Field}" AutomationProperties.Name="Days"
+                                     Text="{Binding PastDays, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <Button Content="Fill" Style="{StaticResource OutlineButton}" Margin="12,0,0,0"
+                                VerticalAlignment="Bottom" Command="{Binding FillPastDaysCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="Test walks" Style="{StaticResource Group}" />
+            <Border Style="{StaticResource Panel}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding CountText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <Button Grid.Column="1" Content="Remove test walks" Style="{StaticResource OutlineButton}"
+                            Command="{Binding RemoveTestWalksCommand}" />
+                </Grid>
+            </Border>
+
+            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="0,16,0,24"
+                       AutomationProperties.LiveSetting="Polite">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Foreground" Value="{DynamicResource Text}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding MessageIsError}" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource Error}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
