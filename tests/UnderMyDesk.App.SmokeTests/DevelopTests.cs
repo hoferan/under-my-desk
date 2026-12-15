@@ -1,7 +1,13 @@
 #if DEBUG
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
 using FluentAssertions;
 using UnderMyDesk.App.Develop;
 using UnderMyDesk.App.Services;
+using UnderMyDesk.App.Settings;
+using UnderMyDesk.App.ViewModels;
+using UnderMyDesk.App.Views;
 using UnderMyDesk.Core.Sessions;
 
 namespace UnderMyDesk.App.SmokeTests;
@@ -123,7 +129,7 @@ public class DevelopTests
         page.Kcal.Should().Be("120");
         page.PastDays.Should().Be("14");
         page.CountText.Should().Be("No test walks.");
-        page.DataFolder.Should().Be(Settings.SettingsStore.DataFolder);
+        page.DataFolder.Should().Be(SettingsStore.DataFolder);
     });
 
     [Fact]
@@ -233,6 +239,92 @@ public class DevelopTests
         tracker.Today.Steps.Should().Be(before);
         tracker.TodayWalks.Should().ContainSingle(w => w.PadAddress == Pad);
         page.CountText.Should().Be("No test walks.");
+    });
+
+    static MainWindow Show(TrackerService tracker)
+    {
+        var window = new MainWindow(tracker, Updater.NotInstalled)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -10000,
+            Top = -10000,
+            ShowActivated = false,
+        };
+        window.Show();
+        window.UpdateLayout();
+        return window;
+    }
+
+    static IEnumerable<T> Descendants<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is T match)
+                yield return match;
+            foreach (var deeper in Descendants<T>(child))
+                yield return deeper;
+        }
+    }
+
+    [Fact]
+    public void The_menu_has_develop_just_above_settings() => UiThread.Run(() =>
+    {
+        UiThread.UseTheme("Light");
+        var window = Show(UiThread.NewTracker([]));
+
+        window.DevelopNav.Tag.Should().Be("Develop");
+        window.DevelopNav.Content.Should().Be("Develop");
+        var row = Grid.GetRow(window.DevelopNav);
+        row.Should().Be(Grid.GetRow(window.SettingsNav) - 1);
+        window.NavItems.RowDefinitions[row - 1].Height.IsStar.Should().BeTrue("the gap stays above Develop");
+        window.Hide();
+    });
+
+    [Theory]
+    [MemberData(nameof(XamlSmokeTests.Themes), MemberType = typeof(XamlSmokeTests))]
+    public void The_page_shows_where_the_walks_go(string theme) => UiThread.Run(() =>
+    {
+        UiThread.UseTheme(theme);
+        var window = Show(UiThread.NewTracker([]));
+
+        window.ShowSection("Develop");
+        window.UpdateLayout();
+
+        window.CurrentSection.Should().Be("Develop");
+        window.DevelopNav.IsChecked.Should().BeTrue();
+        var view = window.SectionHost.Content.Should().BeOfType<DevelopView>().Subject;
+        Descendants<TextBlock>(view).Should().Contain(t => t.Text == SettingsStore.DataFolder);
+        window.Hide();
+    });
+
+    [Fact]
+    public void A_walk_added_on_the_page_shows_on_today_and_in_history() => UiThread.Run(() =>
+    {
+        UiThread.UseTheme("Light");
+        // Noon of the real day, since History pages from the real date.
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var tracker = UiThread.NewTracker([], new TestClock(At(today, 12)));
+        tracker.ReloadToday();
+        var window = Show(tracker);
+        window.ShowSection("Develop");
+        var page = (DevelopViewModel)((DevelopView)window.SectionHost.Content).DataContext;
+        page.Day = today.ToString("yyyy-MM-dd");
+        page.StartTime = "09:00";
+
+        page.AddWalkCommand.Execute(null);
+
+        page.MessageIsError.Should().BeFalse(page.Message);
+        var todayPage = new TodayViewModel(tracker);
+        todayPage.Attach();
+        todayPage.ShowTiles.Should().BeTrue();
+        todayPage.Steps.Should().Be("3,000");
+        todayPage.Detach();
+        var history = new HistoryViewModel(tracker);
+        history.Attach();
+        history.Bars.Single(b => b.IsToday).Tip.Should().Contain("3,000 steps");
+        history.Detach();
+        window.Hide();
     });
 }
 #endif

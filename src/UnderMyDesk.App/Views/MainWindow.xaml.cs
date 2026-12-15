@@ -35,6 +35,9 @@ public partial class MainWindow : Window
     TodayView? _today;
     HistoryView? _history;
     SettingsView? _settings;
+#if DEBUG
+    Develop.DevelopView? _develop;
+#endif
     bool _narrow;
     bool _paneOpen;
     WindowState _stateBeforeMinimized = WindowState.Normal;
@@ -49,6 +52,9 @@ public partial class MainWindow : Window
         if (Theme.WindowFrame.Apply(this, CaptionButtons))
             TitleBar.Visibility = Visibility.Visible;
         SourceInitialized += (_, _) => Theme.ThemeWatcher.ApplyTitleBar(this);
+#if DEBUG
+        DevelopNav = Develop.DevelopMenu.Add(NavItems, SettingsNav, Nav_Checked);
+#endif
         ShowSection("Today");
         UpdatePane();
         SizeChanged += (_, _) => UpdateNarrow();
@@ -193,6 +199,11 @@ public partial class MainWindow : Window
 
     internal TaskbarButton Taskbar { get; }
 
+#if DEBUG
+    /// <summary>The menu item of the Develop page, which only Debug builds have.</summary>
+    internal RadioButton DevelopNav { get; }
+#endif
+
     /// <summary>Section the window currently shows: "Today", "History" or "Settings".</summary>
     public string CurrentSection { get; private set; } = "Today";
 
@@ -205,6 +216,9 @@ public partial class MainWindow : Window
         var nav = section switch
         {
             "History" => HistoryNav,
+#if DEBUG
+            "Develop" => DevelopNav,
+#endif
             "Settings" or "Pads" or "Data" or "About" => SettingsNav,
             _ => TodayNav
         };
@@ -316,6 +330,9 @@ public partial class MainWindow : Window
         {
             "Today" => _today ??= new TodayView(_tracker),
             "History" => _history ??= new HistoryView(_tracker),
+#if DEBUG
+            "Develop" => _develop ??= new Develop.DevelopView(_tracker),
+#endif
             _ => _settings ??= NewSettingsView(),
         };
     }
