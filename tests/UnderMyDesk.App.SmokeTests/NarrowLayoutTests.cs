@@ -135,6 +135,8 @@ public class NarrowLayoutTests
         ((TodayViewModel)view.DataContext).HasWalk.Should().BeTrue();
 
         CutTexts(view).Should().BeEmpty();
+        IsCut(view.ShareButton, view).Should().BeFalse("Share fits next to the title");
+        IsCut(view.MoreButton, view).Should().BeFalse("the share menu button fits next to the title");
         window.Hide();
         File.Delete(SettingsStore.SettingsPath);
     });
