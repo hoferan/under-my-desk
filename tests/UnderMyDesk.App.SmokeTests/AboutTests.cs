@@ -1,5 +1,6 @@
 using FluentAssertions;
 using UnderMyDesk.App.Services;
+using UnderMyDesk.App.Views;
 
 namespace UnderMyDesk.App.SmokeTests;
 
@@ -13,6 +14,23 @@ public class AboutTests
     [InlineData("", "0.0.0")]
     public void Display_version_drops_the_build_metadata(string? informational, string expected) =>
         AppInfo.DisplayVersion(informational).Should().Be(expected);
+
+    [Theory]
+    [InlineData("0.0.0-dev", "Under My Desk [DEV]")]
+    [InlineData("0.0.0", "Under My Desk [DEV]")]
+    [InlineData("1.2.0-next.3", "Under My Desk")]
+    [InlineData("1.2.0", "Under My Desk")]
+    public void A_build_from_source_says_so_in_the_window_title(string version, string expected) =>
+        AppInfo.WindowTitle(version).Should().Be(expected);
+
+    [Fact]
+    public void The_main_window_shows_the_title_of_this_build() => UiThread.Run(() =>
+    {
+        UiThread.UseTheme("Light");
+        var window = new MainWindow(UiThread.Tracker(), Updater.NotInstalled);
+        window.Title.Should().Be("Under My Desk [DEV]", "the tests run a build from source");
+        window.Close();
+    });
 
     [Fact]
     public void This_build_has_a_plain_version() =>
