@@ -238,22 +238,10 @@ public partial class SettingsView : UserControl
         return picker.ShowDialog() == true ? picker.ChosenPad : null;
     }
 
-    // The row menu opens on a left click, below the button and aligned to its right edge.
     void More_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { ContextMenu: { } menu } button)
-            return;
-        menu.DataContext = button.DataContext;
-        menu.PlacementTarget = button;
-        menu.Placement = PlacementMode.Custom;
-        menu.CustomPopupPlacementCallback = (popup, target, _) =>
-        {
-            // Sizes are in device pixels; the menu template keeps a 10,6,10,14 margin for its shadow.
-            var scale = button.ActualWidth > 0 ? target.Width / button.ActualWidth : 1;
-            var at = new Point(target.Width - popup.Width + 10 * scale, target.Height - 2 * scale);
-            return [new CustomPopupPlacement(at, PopupPrimaryAxis.Horizontal)];
-        };
-        menu.IsOpen = true;
+        if (sender is Button button)
+            MenuPlacement.OpenBelow(button);
     }
 
     void NameBox_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)

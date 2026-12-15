@@ -1,9 +1,11 @@
 using System.ComponentModel;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using UnderMyDesk.App.Services;
 using UnderMyDesk.Core.Pads;
 using UnderMyDesk.Core.Sessions;
+using UnderMyDesk.Core.Share;
 using UnderMyDesk.Core.Stats;
 using UnderMyDesk.Core.Text;
 using UnderMyDesk.Core.Units;
@@ -65,6 +67,10 @@ public sealed partial class TodayViewModel : ObservableObject
     [ObservableProperty] string _goalEta = "";
     [ObservableProperty] bool _hasGoalEta;
 
+    /// <summary>How the last Copy image, Save as PNG or failed Share went. Stays until closed.</summary>
+    [ObservableProperty] string _shareMessage = "";
+    [ObservableProperty] bool _shareFailed;
+
     public TodayViewModel(TrackerService tracker) : this(tracker, tracker.Repository.Restore)
     {
     }
@@ -94,6 +100,27 @@ public sealed partial class TodayViewModel : ObservableObject
     }
 
     partial void OnHasTimelineChanged(bool value) => OnPropertyChanged(nameof(ShowLiveRow));
+
+    /// <summary>Share, Copy image and Save as PNG wait for the first walk of the day: a card with no steps says nothing.</summary>
+    public bool CanShare => ShowTiles;
+
+    partial void OnShowTilesChanged(bool value) => OnPropertyChanged(nameof(CanShare));
+
+    public bool HasShareMessage => ShareMessage.Length > 0;
+
+    partial void OnShareMessageChanged(string value) => OnPropertyChanged(nameof(HasShareMessage));
+
+    /// <summary>The picture of the day so far, for Share.</summary>
+    public DayCard Card() => DayCard.From(_tracker.Today, _tracker.Settings.DailyStepGoal, _tracker.Units);
+
+    internal void ShowShareResult(string message, bool failed)
+    {
+        ShareFailed = failed;
+        ShareMessage = message;
+    }
+
+    [RelayCommand]
+    void DismissShare() => ShowShareResult("", false);
 
     /// <summary>The share of gold slats: all of them once today's steps reach the goal.</summary>
     public double GoalSweep => IsGoalReached ? 1 : 0;

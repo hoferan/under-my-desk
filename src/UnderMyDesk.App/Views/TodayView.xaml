@@ -30,11 +30,77 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Header -->
-        <StackPanel Orientation="Horizontal">
-            <TextBlock Text="Today" Style="{StaticResource PageTitle}" VerticalAlignment="Bottom" />
-            <TextBlock Text="{Binding DateText}" FontSize="14" Margin="12,0,0,5" VerticalAlignment="Bottom"
-                       Style="{StaticResource Secondary}" />
+        <!-- Header: title, date, and Share with its menu on the right. -->
+        <StackPanel>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Today" Style="{StaticResource PageTitle}" VerticalAlignment="Bottom" />
+                <TextBlock Grid.Column="1" Text="{Binding DateText}" FontSize="14" Margin="12,0,0,5"
+                           VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis"
+                           Style="{StaticResource Secondary}" />
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="16,0,0,0">
+                    <Button x:Name="ShareButton" Style="{StaticResource OutlineButton}" Click="Share_Click"
+                            IsEnabled="{Binding CanShare}" AutomationProperties.Name="Share today"
+                            ToolTip="Share today (Ctrl+Shift+S)">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE72D;" FontFamily="{StaticResource IconFont}" FontSize="14"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Text="Share" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="MoreButton" Style="{StaticResource IconButton}" Margin="4,0,0,0"
+                            VerticalAlignment="Center" Click="More_Click" IsEnabled="{Binding CanShare}"
+                            AutomationProperties.Name="More options" ToolTip="More options">
+                        <TextBlock Text="&#xE712;" FontFamily="{StaticResource IconFont}" FontSize="14" />
+                        <Button.ContextMenu>
+                            <ContextMenu Style="{StaticResource ThemedMenu}">
+                                <MenuItem Style="{StaticResource ThemedMenuItem}" Header="Copy image"
+                                          Click="CopyImage_Click" />
+                                <MenuItem Style="{StaticResource ThemedMenuItem}" Header="Save as PNG…"
+                                          Click="SaveAs_Click" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <!-- How Copy image, Save as PNG or a failed Share went. Stays until it is closed. -->
+            <Border x:Name="ShareBar" Style="{StaticResource InlineBar}" Margin="0,16,0,0"
+                    Visibility="{Binding HasShareMessage, Converter={StaticResource Vis}}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock FontFamily="{StaticResource IconFont}" FontSize="14" VerticalAlignment="Center"
+                               Margin="0,0,10,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Text" Value="&#xE73E;" />
+                                <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ShareFailed}" Value="True">
+                                        <Setter Property="Text" Value="&#xE7BA;" />
+                                        <Setter Property="Foreground" Value="{DynamicResource Error}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock x:Name="ShareText" Grid.Column="1" Text="{Binding ShareMessage}" TextWrapping="Wrap"
+                               VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                    <Button Grid.Column="2" Style="{StaticResource IconButton}" Margin="6,0,0,0"
+                            Command="{Binding DismissShareCommand}"
+                            AutomationProperties.Name="Close" ToolTip="Close">
+                        <TextBlock Text="&#xE711;" FontFamily="{StaticResource IconFont}" FontSize="10" />
+                    </Button>
+                </Grid>
+            </Border>
         </StackPanel>
 
         <Grid Grid.Row="1" Margin="0,24,0,0">
