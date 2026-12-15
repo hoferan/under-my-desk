@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using FluentAssertions;
@@ -37,11 +38,20 @@ public class ShareCardTests
         }
     }
 
-    // The width the text needs on one line, whatever room it got. Runs in other sizes count too.
-    static double NaturalWidth(TextBlock text)
+    // True when a layout clip of the element or one of its ancestors cuts it off. A TextBlock that doesn't wrap
+    // keeps its full width and gets clipped to its slot instead, so its own size can't tell.
+    static bool IsCut(FrameworkElement element, FrameworkElement root)
     {
-        text.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        return text.DesiredSize.Width - text.Margin.Left - text.Margin.Right;
+        for (var current = element; current != root && current is not null;
+             current = VisualTreeHelper.GetParent(current) as FrameworkElement)
+        {
+            var box = element.TransformToAncestor(current).TransformBounds(new Rect(element.RenderSize));
+            if (LayoutInformation.GetLayoutClip(current) is { } clip
+                && (box.Left < clip.Bounds.Left - 0.5 || box.Right > clip.Bounds.Right + 0.5
+                    || box.Top < clip.Bounds.Top - 0.5 || box.Bottom > clip.Bounds.Bottom + 0.5))
+                return true;
+        }
+        return false;
     }
 
     static ShareCard LaidOut(DayCard card)
@@ -102,7 +112,17 @@ public class ShareCardTests
             bounds.Top.Should().BeGreaterThanOrEqualTo(0, text.Text);
             bounds.Right.Should().BeLessThanOrEqualTo(ShareCard.Size, text.Text);
             bounds.Bottom.Should().BeLessThanOrEqualTo(ShareCard.Size, text.Text);
-            NaturalWidth(text).Should().BeLessThanOrEqualTo(text.ActualWidth + 0.5, text.Text);
+            IsCut(text, view).Should().BeFalse(text.Text);
         }
+    });
+
+    [Fact]
+    public void The_fit_check_catches_a_cut_text() => UiThread.Run(() =>
+    {
+        var text = new TextBlock { Text = "12,345.67 beers", FontSize = 26 };
+        var tile = new Border { Width = 100, Child = text };
+        var root = new Grid { Children = { tile } };
+        UiThread.Layout(root, 300, 100);
+        IsCut(text, root).Should().BeTrue();
     });
 }

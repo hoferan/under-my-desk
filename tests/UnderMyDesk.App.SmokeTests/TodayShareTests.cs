@@ -99,4 +99,71 @@ public class TodayShareTests
         Model(view).DismissShareCommand.Execute(null);
         Model(view).HasShareMessage.Should().BeFalse();
     });
+
+    [Fact]
+    public void Share_runs_once_at_a_time() => UiThread.Run(() =>
+    {
+        var view = View(withWalk: true);
+        var opened = 0;
+        var sheet = new TaskCompletionSource<bool>();
+        view.OpenSheet = (_, _) =>
+        {
+            opened++;
+            return sheet.Task;
+        };
+
+        var first = view.ShareAsync();
+        var second = view.ShareAsync();
+        UiThread.WaitUntil(() => second.IsCompleted);
+        opened.Should().Be(1, "a second press while the sheet opens does nothing");
+
+        sheet.SetResult(true);
+        UiThread.WaitUntil(() => first.IsCompleted);
+        first.IsCompleted.Should().BeTrue();
+    });
+
+    [Fact]
+    public void A_refused_share_sheet_puts_the_picture_on_the_clipboard() => UiThread.Run(() =>
+    {
+        var view = View(withWalk: true);
+        Clipboard.Clear();
+        view.OpenSheet = (_, _) => Task.FromResult(false);
+
+        var share = view.ShareAsync();
+        UiThread.WaitUntil(() => share.IsCompleted);
+
+        Clipboard.ContainsImage().Should().BeTrue();
+        Model(view).ShareFailed.Should().BeTrue();
+        Model(view).ShareMessage.Should().Be("Couldn't open the share sheet. The picture is on the clipboard instead.");
+    });
+
+    [Fact]
+    public void A_share_that_works_clears_the_last_message() => UiThread.Run(() =>
+    {
+        var view = View(withWalk: true);
+        view.OpenSheet = (_, _) => Task.FromResult(false);
+        var failed = view.ShareAsync();
+        UiThread.WaitUntil(() => failed.IsCompleted);
+        Model(view).HasShareMessage.Should().BeTrue();
+
+        view.OpenSheet = (_, _) => Task.FromResult(true);
+        var worked = view.ShareAsync();
+        UiThread.WaitUntil(() => worked.IsCompleted);
+        Model(view).HasShareMessage.Should().BeFalse();
+    });
+
+    [Fact]
+    public void Copying_twice_says_so_twice() => UiThread.Run(() =>
+    {
+        var view = View(withWalk: true);
+        var said = new List<string>();
+        Model(view).PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(TodayViewModel.ShareMessage))
+                said.Add(Model(view).ShareMessage);
+        };
+        view.CopyImage();
+        view.CopyImage();
+        said.Count(m => m == "Copied the picture.").Should().Be(2, "screen readers hear each copy");
+    });
 }

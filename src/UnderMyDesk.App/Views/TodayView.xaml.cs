@@ -21,6 +21,8 @@ public partial class TodayView : UserControl
     readonly KeyBinding _shareKey;
     Window? _keyWindow;
     ShareSheet? _shareSheet;
+    // A double click or a held Ctrl+Shift+S starts Share again while the sheet is still opening.
+    bool _sharing;
 
     public TodayView(TrackerService tracker) : this(new TodayViewModel(tracker))
     {
@@ -122,18 +124,39 @@ public partial class TodayView : UserControl
             SaveTo(dialog.FileName);
     }
 
+    /// <summary>Opens the share sheet with a picture file and its title. Tests replace it; null uses Windows'.</summary>
+    internal Func<string, string, Task<bool>>? OpenSheet { get; set; }
+
+    async void Share() => await ShareAsync();
+
     /// <summary>Opens the Windows share sheet with the picture of the day, or puts it on the clipboard if Windows refuses.</summary>
-    async void Share()
+    internal async Task ShareAsync()
     {
-        if (!_viewModel.CanShare)
+        if (!_viewModel.CanShare || _sharing)
             return;
+        _sharing = true;
+        try
+        {
+            await ShareOnceAsync();
+        }
+        finally
+        {
+            _sharing = false;
+        }
+    }
+
+    async Task ShareOnceAsync()
+    {
+        _viewModel.ShowShareResult("", failed: false);
         var card = _viewModel.Card();
         var bitmap = ShareCard.Render(card);
         var shared = false;
         try
         {
             var path = ShareFiles.Write(PngRender.Encode(bitmap), card.FileName);
-            if (Window.GetWindow(this) is { } window)
+            if (OpenSheet is { } open)
+                shared = await open(path, card.Title);
+            else if (Window.GetWindow(this) is { } window)
             {
                 _shareSheet ??= new ShareSheet(window);
                 shared = await _shareSheet.ShowAsync(path, card.Title);
@@ -152,6 +175,7 @@ public partial class TodayView : UserControl
 
     internal void CopyImage()
     {
+        _viewModel.ShowShareResult("", failed: false);
         if (TryCopy(ShareCard.Render(_viewModel.Card())))
             _viewModel.ShowShareResult("Copied the picture.", failed: false);
         else
@@ -175,6 +199,7 @@ public partial class TodayView : UserControl
 
     internal void SaveTo(string path)
     {
+        _viewModel.ShowShareResult("", failed: false);
         try
         {
             File.WriteAllBytes(path, PngRender.Encode(ShareCard.Render(_viewModel.Card())));

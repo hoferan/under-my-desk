@@ -33,7 +33,17 @@ public class ShareFilesTests
             File.ReadAllBytes(second).Should().Equal(2);
         }
 
+        Directory.SetCreationTimeUtc(Path.GetDirectoryName(first)!, DateTime.UtcNow.AddHours(-1));
         ShareFiles.Write([3], "a.png", root);
         Directory.Exists(Path.GetDirectoryName(first)).Should().BeFalse("older shares are cleaned up once they are free");
+    }
+
+    [Fact]
+    public void A_share_still_in_progress_keeps_its_file()
+    {
+        var root = NewRoot();
+        var first = ShareFiles.Write([1], "a.png", root);
+        ShareFiles.Write([2], "a.png", root);
+        File.Exists(first).Should().BeTrue("a share sheet may not have read the file of a share made moments ago");
     }
 }
