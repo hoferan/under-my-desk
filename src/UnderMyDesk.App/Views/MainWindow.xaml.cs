@@ -45,6 +45,7 @@ public partial class MainWindow : Window
         _updater = updater;
         _features = features;
         InitializeComponent();
+        Title = AppInfo.WindowTitle(AppInfo.Version);
         if (Theme.WindowFrame.Apply(this, CaptionButtons))
             TitleBar.Visibility = Visibility.Visible;
         SourceInitialized += (_, _) => Theme.ThemeWatcher.ApplyTitleBar(this);
