@@ -325,6 +325,70 @@ public sealed class WalkRepositoryTests : IDisposable
     }
 
     [Fact]
+    public void GetLastEndedWalk_keeps_the_fallback_while_only_made_up_addresses_are_saved()
+    {
+        const ulong home = 0x545000274406;
+        var repo = CreateRepo();
+        var legacy = FullWalk(T(1), T(1, 9), WalkEndReason.Timeout);
+        var legacyId = repo.Insert(legacy);
+
+        // 49 bits and more: no Bluetooth pad has such an address.
+        repo.Insert(FullWalk(T(2), T(2, 9), WalkEndReason.Stopped) with { PadAddress = 0x7E57_0000_0000_0000 });
+        repo.Insert(FullWalk(T(2, 10), T(2, 11), WalkEndReason.Stopped) with { PadAddress = 0x1_0000_0000_0000 });
+
+        repo.GetLastEndedWalk(home).Should().Be(legacy with { Id = legacyId });
+    }
+
+    [Fact]
+    public void InsertAll_writes_every_walk_in_one_go()
+    {
+        var repo = CreateRepo();
+        var walks = new[] { NewWalk(T(1), T(1, 9)), NewWalk(T(2), T(2, 9)), NewWalk(T(3), T(3, 9)) };
+
+        var ids = repo.InsertAll(walks);
+
+        ids.Should().HaveCount(3).And.OnlyHaveUniqueItems();
+        repo.GetWalks(T(1).AddDays(-1), T(4)).Should().Equal(walks.Zip(ids, (w, id) => w with { Id = id }));
+    }
+
+    [Fact]
+    public void InsertAll_writes_nothing_when_a_walk_fails()
+    {
+        var repo = CreateRepo();
+        static IEnumerable<Walk> FailingAfterTwo()
+        {
+            yield return NewWalk(T(1), T(1, 9));
+            yield return NewWalk(T(2), T(2, 9));
+            throw new InvalidOperationException("broken");
+        }
+
+        var act = () => repo.InsertAll(FailingAfterTwo());
+
+        act.Should().Throw<InvalidOperationException>();
+        repo.GetWalks(DateTimeOffset.MinValue, DateTimeOffset.MaxValue).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void DeleteWalksOf_deletes_only_that_pads_walks_and_their_samples()
+    {
+        const ulong home = 0x545000274406;
+        const ulong office = 0x112233445566;
+        var repo = CreateRepo();
+        var homeId = repo.Insert(NewWalk(T(1), T(1, 9)) with { PadAddress = home });
+        repo.AddSample(homeId, new Sample(T(1), 3.0, 60, 50, 70, 3));
+        repo.Insert(NewWalk(T(2), T(2, 9)) with { PadAddress = home });
+        var officeId = repo.Insert(NewWalk(T(3), T(3, 9)) with { PadAddress = office });
+        var legacyId = repo.Insert(NewWalk(T(4), T(4, 9)));
+
+        repo.DeleteWalksOf(home).Should().Be(2);
+
+        repo.GetWalks(DateTimeOffset.MinValue, DateTimeOffset.MaxValue).Select(w => w.Id)
+            .Should().Equal(officeId, legacyId);
+        repo.GetSamples(homeId, DateTimeOffset.MinValue).Should().BeEmpty();
+        repo.DeleteWalksOf(home).Should().Be(0);
+    }
+
+    [Fact]
     public void Insert_and_Update_roundtrip_activity_offset_and_end_reason()
     {
         var repo = CreateRepo();
