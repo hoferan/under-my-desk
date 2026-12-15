@@ -46,7 +46,7 @@ public sealed partial class HistoryViewModel : ObservableObject
     [ObservableProperty] bool _isWeek = true;
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(NextCommand))]
-    Period _period = Period.Containing(PeriodKind.Week, DateOnly.FromDateTime(DateTime.Now), Fmt.FirstDayOfWeek());
+    Period _period;
     [ObservableProperty] string _heading = "";
     [ObservableProperty] string _subtitle = "";
     [ObservableProperty] IReadOnlyList<BarViewModel> _bars = [];
@@ -80,6 +80,7 @@ public sealed partial class HistoryViewModel : ObservableObject
     {
         _tracker = tracker;
         _load = load;
+        _period = Period.Containing(PeriodKind.Week, Today, Fmt.FirstDayOfWeek());
         DayWalks = new WalkListViewModel(tracker, tracker.Repository.Restore, OnDayChanged)
         {
             EmptyText = "No walks on this day.",
@@ -113,7 +114,8 @@ public sealed partial class HistoryViewModel : ObservableObject
 
     public string NextName => IsWeek ? "Next week" : "Next month";
 
-    static DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
+    // The tracker's today, so History and Today agree on the date.
+    DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(_tracker.Now, TimeZoneInfo.Local).DateTime);
 
     partial void OnIsWeekChanged(bool value)
     {

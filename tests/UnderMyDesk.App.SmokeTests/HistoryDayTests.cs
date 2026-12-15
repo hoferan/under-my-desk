@@ -27,6 +27,27 @@ public class HistoryDayTests
 
     static DateTimeOffset At(DateOnly day, int hour) => new(day.ToDateTime(new TimeOnly(hour, 0)));
 
+    sealed class TestClock(DateTimeOffset now) : IClock
+    {
+        public DateTimeOffset Now => now;
+    }
+
+    [Fact]
+    public void History_takes_today_from_the_trackers_clock() => UiThread.Run(() =>
+    {
+        // Not the real date, so History must ask the tracker, as Today does.
+        var today = new DateOnly(2026, 6, 10);
+        var tracker = UiThread.NewTracker([UiThread.Urtm028], new TestClock(At(today, 12)));
+        var model = new HistoryViewModel(tracker);
+
+        model.Attach();
+
+        model.Period.Contains(today).Should().BeTrue();
+        model.Bars.Should().ContainSingle(b => b.IsToday).Which.Day.Should().Be(today);
+        model.NextCommand.CanExecute(null).Should().BeFalse("nothing comes after the week of today");
+        model.Detach();
+    });
+
     [Theory]
     [MemberData(nameof(XamlSmokeTests.Themes), MemberType = typeof(XamlSmokeTests))]
     public void A_day_opens_below_the_chart_and_deletes_with_undo(string theme) => UiThread.Run(() =>
