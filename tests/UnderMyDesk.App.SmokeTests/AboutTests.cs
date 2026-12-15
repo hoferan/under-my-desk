@@ -33,6 +33,23 @@ public class AboutTests
     });
 
     [Fact]
+    public void A_build_from_source_says_so_first_in_the_tray_tooltip() => UiThread.Run(() =>
+    {
+        var tracker = UiThread.NewTracker([UiThread.Urtm028]);
+        TrayIcon.ToolTip(tracker, sourceBuild: true).Should().StartWith("Under My Desk [DEV]\n0 steps today\n");
+        TrayIcon.ToolTip(tracker).Should().StartWith("0 steps today\n").And.NotContain("[DEV]");
+    });
+
+    [Fact]
+    public void The_tray_icon_shows_the_tooltip_of_this_build() => UiThread.Run(() =>
+    {
+        UiThread.UseTheme("Light");
+        using var tray = new TrayIcon(UiThread.NewTracker([UiThread.Urtm028]));
+        ((H.NotifyIcon.TaskbarIcon)tray["TrayIcon"]).ToolTipText.Should().StartWith("Under My Desk [DEV]\n",
+            "the tests run a build from source");
+    });
+
+    [Fact]
     public void This_build_has_a_plain_version() =>
         AppInfo.Version.Should().MatchRegex(@"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$");
 

@@ -51,10 +51,16 @@ public sealed partial class TrayIcon : ResourceDictionary, IDisposable
         }
     }
 
-    void UpdateToolTip() => _icon.ToolTipText = ToolTip(_tracker, _updater.IsReady);
+    void UpdateToolTip() =>
+        _icon.ToolTipText = ToolTip(_tracker, _updater.IsReady, AppInfo.IsSourceBuild(AppInfo.Version));
 
-    internal static string ToolTip(TrackerService tracker, bool updateReady = false) =>
-        $"{Fmt.Count(tracker.Today.Steps, "step")} today\n{tracker.ConnectionStatus.Short}"
+    /// <summary>
+    /// Today's steps and the pad state. A build from source starts with "Under My Desk [DEV]", as its window title
+    /// does, so it can't be taken for the installed app.
+    /// </summary>
+    internal static string ToolTip(TrackerService tracker, bool updateReady = false, bool sourceBuild = false) =>
+        (sourceBuild ? "Under My Desk [DEV]\n" : "")
+        + $"{Fmt.Count(tracker.Today.Steps, "step")} today\n{tracker.ConnectionStatus.Short}"
         + (updateReady ? "\nUpdate ready" : "");
 
     /// <summary>The "Restart to update" item, shown only while an update waits.</summary>
