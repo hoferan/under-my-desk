@@ -9,12 +9,11 @@ using UnderMyDesk.App.ViewModels;
 using UnderMyDesk.App.Views;
 using UnderMyDesk.Core.Pads;
 using UnderMyDesk.Core.Sessions;
-using UnderMyDesk.Core.Setup;
 
 namespace UnderMyDesk.App.SmokeTests;
 
 /// <summary>
-/// Runs only when <c>UNDERMYDESK_SCREENSHOTS</c> names a folder. <c>build/screenshots.ps1</c> sets it to
+/// Runs only when <c>UNDERMYDESK_SCREENSHOTS</c> names a folder. <c>tools/screenshots.ps1</c> sets it to
 /// <c>docs/images</c>.
 /// </summary>
 public sealed class ScreenshotTheoryAttribute : TheoryAttribute
@@ -22,13 +21,13 @@ public sealed class ScreenshotTheoryAttribute : TheoryAttribute
     public ScreenshotTheoryAttribute()
     {
         if (string.IsNullOrEmpty(Screenshots.Folder))
-            Skip = "Renders the README screenshots. Run build/screenshots.ps1.";
+            Skip = "Renders the README screenshots. Run tools/screenshots.ps1.";
     }
 }
 
 /// <summary>
-/// Renders the README screenshots from made-up walks: Today with a walk in progress, the overlay, History, Settings
-/// and the welcome screen, each in the light and the dark theme. The pad's address is made up as well.
+/// Renders the picture at the top of the README from made-up walks: Today with a walk in progress, and the overlay
+/// beside it, each in the light and the dark theme. The pad's address is made up as well.
 /// </summary>
 public class Screenshots
 {
@@ -59,7 +58,7 @@ public class Screenshots
 
     /// <summary>
     /// A weekday: two walks in the morning, and one in progress since 14:40 that has reached 7,850 steps by 15:02.
-    /// The week before has a walk or more on every day but Saturday. The alt texts in the README quote these numbers.
+    /// The alt texts in the README quote these numbers.
     /// </summary>
     static TrackerService SampleDay()
     {
@@ -68,31 +67,17 @@ public class Screenshots
         var tracker = UiThread.NewTracker([Pad], clock);
         tracker.SetDailyGoal(10000);
 
-        void Walk(DateTime day, int hour, int minute, int minutes, int steps)
+        void Walk(int hour, int minute, int minutes, int steps)
         {
-            var start = At(day, hour, minute);
+            var start = At(today, hour, minute);
             // About 3.4 km/h, and 3 kcal for every 100 steps.
             var distance = minutes * 3400.0 / 60;
             tracker.Repository.Insert(new Walk(0, start, start.AddMinutes(minutes), minutes * 60, distance, steps,
                 steps * 0.03, PadAddress: Pad.Address));
         }
 
-        // The last full week, Monday to Sunday in en-GB: three days over the goal.
-        var monday = today.AddDays(-7 - ((int)today.DayOfWeek + 6) % 7);
-        (int Day, int Hour, int Minute, int Minutes, int Steps)[] week =
-        [
-            (0, 9, 10, 40, 4210), (0, 11, 30, 25, 2650), (0, 15, 5, 38, 3980),
-            (1, 8, 50, 30, 3120), (1, 14, 20, 45, 4890),
-            (2, 9, 15, 50, 5320), (2, 13, 40, 35, 3710), (2, 16, 30, 30, 3270),
-            (3, 10, 0, 35, 3640), (3, 15, 10, 25, 2810),
-            (4, 9, 30, 45, 4760), (4, 14, 0, 50, 5450),
-            (6, 17, 0, 20, 2140),
-        ];
-        foreach (var w in week)
-            Walk(monday.AddDays(w.Day), w.Hour, w.Minute, w.Minutes, w.Steps);
-
-        Walk(today, 9, 5, 36, 3350);
-        Walk(today, 11, 20, 26, 2410);
+        Walk(9, 5, 36, 3350);
+        Walk(11, 20, 26, 2410);
         tracker.ReloadToday();
 
         tracker.Pads.OnConnectionChanged(Pad.Address);
@@ -108,25 +93,16 @@ public class Screenshots
 
     [ScreenshotTheory]
     [MemberData(nameof(Themes))]
-    public void Main_window(string theme) => UiThread.Run(() =>
+    public void Today(string theme) => UiThread.Run(() =>
     {
         UiThread.UseTheme(theme);
         var window = new MainWindow(SampleDay(), Updater.NotInstalled);
         Show(window);
         try
         {
-            foreach (var section in new[] { "Today", "History", "Settings" })
-            {
-                window.ShowSection(section);
-                if (section == "History")
-                {
-                    // The current week may have only today in it; the one before is complete.
-                    var history = (HistoryViewModel)((HistoryView)window.SectionHost.Content).DataContext;
-                    history.PreviousCommand.Execute(null);
-                }
-                Settle(window);
-                Save(RenderWindow(window), $"{section.ToLowerInvariant()}-{theme.ToLowerInvariant()}.png");
-            }
+            window.ShowSection("Today");
+            Settle(window);
+            Save(RenderWindow(window), $"today-{theme.ToLowerInvariant()}.png");
         }
         finally
         {
@@ -159,30 +135,6 @@ public class Screenshots
         finally
         {
             overlay.Close();
-        }
-    });
-
-    [ScreenshotTheory]
-    [MemberData(nameof(Themes))]
-    public void Welcome(string theme) => UiThread.Run(() =>
-    {
-        UiThread.UseTheme(theme);
-        var settings = new AppSettings { Units = new() };
-        var model = new WelcomeViewModel(settings, new PadService(settings, () => true), () => true, _ => { });
-        var window = new WelcomeWindow(model) { ScanOnLoad = false };
-        var found = new FoundPad(new PadAdvertisement(Pad.Address, "URTM028", [], -58));
-        model.Scan.Pads.Add(found);
-        model.Scan.Pads.Add(new FoundPad(new PadAdvertisement(0x0A1B2C3D4E60, "URTM059", [], -74)));
-        model.Scan.Selected = found;
-        Show(window);
-        try
-        {
-            Settle(window);
-            Save(RenderWindow(window), $"welcome-{theme.ToLowerInvariant()}.png");
-        }
-        finally
-        {
-            window.Close();
         }
     });
 

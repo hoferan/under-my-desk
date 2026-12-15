@@ -24,26 +24,6 @@ Distance and speed show in kilometres or miles, and energy in kcal, kJ or beers.
 
 The app follows the Windows light or dark app mode. Under Appearance in Settings you can keep it light or dark instead.
 
-## What it looks like
-
-History shows your steps for each day of a week or a month, against your goal. Settings holds the goal, the overlay, the units, the appearance and your pads. The welcome screen finds your pad on the first start.
-
-<p>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/history-dark.png">
-    <img src="docs/images/history-light.png" width="400" alt="History for a week from Monday to Sunday: a bar for each day's steps against a dashed goal line at 10,000, three days over the goal and Saturday without a walk. Tiles below show 49,950 steps, 26.5 km and 7 h 48 min for the week, and 8,325 steps per walking day.">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
-    <img src="docs/images/settings-light.png" width="400" alt="Settings: the daily step goal of 10,000, switches for Start with Windows, Open the window at start and Show overlay, the appearance set to System, and the units, kilometres and kcal.">
-  </picture>
-</p>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/welcome-dark.png">
-  <img src="docs/images/welcome-light.png" width="280" alt="The welcome screen, step 1 of 2: a list of the walking pads nearby, with the UREVO SpaceWalk E3S selected, and the buttons Scan again, Skip for now and Next.">
-</picture>
-
 ## Install
 
 Download `UnderMyDesk.App-win-Setup.exe` from the latest release on [GitHub Releases](https://github.com/hoferan/under-my-desk/releases/latest) and run it. Setup installs for your Windows user only, without admin rights, into `%LOCALAPPDATA%\UnderMyDesk.App\`. It adds Under My Desk to the Start menu and to Installed apps, then starts it.

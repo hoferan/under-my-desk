@@ -1,6 +1,6 @@
 # Packing and releasing
 
-This page is for the maintainer: it covers the installer, the preview builds, the releases and the README screenshots. To build and test the app, see [Build from source](../CONTRIBUTING.md#build-from-source).
+This page is for the maintainer: it covers the installer, the preview builds, the releases and the picture in the README. To build and test the app, see [Build from source](../CONTRIBUTING.md#build-from-source).
 
 ## Installer
 
@@ -37,10 +37,10 @@ If you cancel a run before its release is published, users get nothing: the rele
 
 ## Screenshots
 
-The README shows the app in images under `docs/images/`, in a light and a dark version each. Before a release, or after a change to a view, render them again and commit the ones that changed:
+The top of the README shows Today and the overlay, from images under `docs/images/` in a light and a dark version each. Before a release, or after a change to Today or the overlay, render them again and commit them:
 
 ```
-./build/screenshots.ps1
+./tools/screenshots.ps1
 ```
 
-The script runs the `Screenshots` tests of the smoke test project, which every other test run skips. They lay out Today, the overlay, History, Settings and the welcome screen with made-up walks and a made-up pad address, and save each one at 1.5 times its size, so the images stay sharp on scaled screens. A test fails when an image reaches 200 KB. If the sample walks change, update the alt texts in the README, since they quote the numbers.
+The script runs the `Screenshots` tests of the smoke test project, which every other test run skips. They lay out Today and the overlay with made-up walks and a made-up pad address, and save each one at 1.5 times its size, so the images stay sharp on scaled screens. A test fails when an image reaches 200 KB. Today shows the date of the run, so every run changes both Today images. If the sample walks change, update the alt texts in the README, since they quote the numbers.

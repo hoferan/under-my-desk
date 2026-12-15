@@ -1,12 +1,13 @@
 <#
 .SYNOPSIS
-Renders the README screenshots into docs/images.
+Renders the picture at the top of the README into docs/images.
 
 .DESCRIPTION
-Runs the Screenshots tests of the smoke test project, which are skipped in every other run. They lay out Today, the
-overlay, History, Settings and the welcome screen with made-up walks, in the light and the dark theme, and save each as
-a PNG. The windows open off-screen for about half a minute. Run it before a release, or after changing a view, and
-commit the images that changed.
+Runs the Screenshots tests of the smoke test project, which are skipped in every other run. They lay out Today and
+the overlay with made-up walks, in the light and the dark theme, and save each as a PNG. The windows open off-screen
+for a few seconds. Run it before a release, or after changing Today or the overlay, and commit the images.
+
+The script sits in tools/ rather than build/, because a change under build/ publishes a preview build.
 #>
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot

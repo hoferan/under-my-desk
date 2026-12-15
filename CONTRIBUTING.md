@@ -28,7 +28,7 @@ dotnet test tests/UnderMyDesk.App.SmokeTests
 
 They create every window and view, plus the tray menu, in the light and the dark theme and lay them out. A XAML error that only shows up at runtime then fails a test before it can crash the app on start. The tests use temporary folders and never touch `%LOCALAPPDATA%\UnderMyDesk`.
 
-The same project renders the screenshots in the README. [docs/releasing.md](docs/releasing.md#screenshots) explains when and how.
+The same project renders the picture at the top of the README. [docs/releasing.md](docs/releasing.md#screenshots) explains when and how.
 
 ### Single-file exe
 
