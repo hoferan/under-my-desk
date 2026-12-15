@@ -36,10 +36,20 @@ internal sealed partial class DevelopViewModel : ObservableObject
     {
         _tracker = tracker;
         _random = random ?? Random.Shared;
-        // A walk that just ended, so it lands on Today.
+        _day = "";
+        _startTime = "";
+        Refresh();
+    }
+
+    /// <summary>
+    /// Counts the test walks again, since Today and History can delete them, and moves the start to a walk that just
+    /// ended. The view calls it each time the page shows, which may be days later in the tray.
+    /// </summary>
+    public void Refresh()
+    {
         var start = Local(_tracker.Now).AddMinutes(-DefaultMinutes);
-        _day = start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        _startTime = start.ToString("HH:mm", CultureInfo.InvariantCulture);
+        Day = start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        StartTime = start.ToString("HH:mm", CultureInfo.InvariantCulture);
         UpdateCount();
     }
 

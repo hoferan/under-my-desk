@@ -20,7 +20,7 @@ public class DevelopTests
 
     sealed class TestClock(DateTimeOffset now) : IClock
     {
-        public DateTimeOffset Now { get; } = now;
+        public DateTimeOffset Now { get; set; } = now;
     }
 
     // A tracker whose clock stands at 14:07 on 15 December 2026, and the page on it.
@@ -324,6 +324,33 @@ public class DevelopTests
         history.Attach();
         history.Bars.Single(b => b.IsToday).Tip.Should().Contain("3,000 steps");
         history.Detach();
+        window.Hide();
+    });
+
+    [Fact]
+    public void Coming_back_to_the_page_brings_it_up_to_date() => UiThread.Run(() =>
+    {
+        UiThread.UseTheme("Light");
+        var clock = new TestClock(At(Today, 14, 7));
+        var tracker = UiThread.NewTracker([], clock);
+        tracker.ReloadToday();
+        var window = Show(tracker);
+        window.ShowSection("Develop");
+        UiThread.Idle();
+        var page = (DevelopViewModel)((DevelopView)window.SectionHost.Content).DataContext;
+        page.AddWalkCommand.Execute(null);
+        page.CountText.Should().Be("1 test walk.");
+
+        // Deleted on Today, and the next morning has come.
+        window.ShowSection("Today");
+        TestWalks.Remove(tracker.Repository);
+        clock.Now = At(Today.AddDays(1), 8, 40);
+        window.ShowSection("Develop");
+        UiThread.WaitUntil(() => page.CountText == "No test walks.");
+
+        page.CountText.Should().Be("No test walks.");
+        page.Day.Should().Be("2026-12-16");
+        page.StartTime.Should().Be("08:10");
         window.Hide();
     });
 }
