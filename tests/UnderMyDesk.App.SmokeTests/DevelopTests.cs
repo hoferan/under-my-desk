@@ -1,6 +1,7 @@
 #if DEBUG
 using FluentAssertions;
 using UnderMyDesk.App.Develop;
+using UnderMyDesk.App.Services;
 using UnderMyDesk.Core.Sessions;
 
 namespace UnderMyDesk.App.SmokeTests;
@@ -9,6 +10,20 @@ namespace UnderMyDesk.App.SmokeTests;
 public class DevelopTests
 {
     static readonly ulong Pad = UiThread.Urtm028.Address;
+    static readonly DateOnly Today = new(2026, 12, 15);
+
+    sealed class TestClock(DateTimeOffset now) : IClock
+    {
+        public DateTimeOffset Now { get; } = now;
+    }
+
+    // A tracker whose clock stands at 14:07 on 15 December 2026, and the page on it.
+    static (TrackerService Tracker, DevelopViewModel Page) Page()
+    {
+        var tracker = UiThread.NewTracker([UiThread.Urtm028], new TestClock(At(Today, 14, 7)));
+        tracker.ReloadToday();
+        return (tracker, new DevelopViewModel(tracker, new Random(1)));
+    }
 
     static DateTimeOffset At(DateOnly day, int hour, int minute = 0) =>
         new(day.ToDateTime(new TimeOnly(hour, minute)), TimeZoneInfo.Local.GetUtcOffset(day.ToDateTime(new TimeOnly(hour, minute))));
@@ -94,5 +109,130 @@ public class DevelopTests
             walk.Kcal.Should().BeApproximately(walk.Steps * 0.04, 1);
         }
     }
+
+    [Fact]
+    public void The_form_starts_with_a_walk_that_just_ended() => UiThread.Run(() =>
+    {
+        var (_, page) = Page();
+
+        page.Day.Should().Be("2026-12-15");
+        page.StartTime.Should().Be("13:37");
+        page.Steps.Should().Be("3000");
+        page.Minutes.Should().Be("30");
+        page.DistanceKm.Should().Be("2.4");
+        page.Kcal.Should().Be("120");
+        page.PastDays.Should().Be("14");
+        page.CountText.Should().Be("No test walks.");
+        page.DataFolder.Should().Be(Settings.SettingsStore.DataFolder);
+    });
+
+    [Fact]
+    public void Adding_a_walk_today_updates_today() => UiThread.Run(() =>
+    {
+        var (tracker, page) = Page();
+        var before = tracker.Today.Steps;
+
+        page.AddWalkCommand.Execute(null);
+
+        page.MessageIsError.Should().BeFalse();
+        page.Message.Should().NotBeEmpty();
+        tracker.Today.Steps.Should().Be(before + 3000);
+        tracker.TodayWalks.Should().ContainSingle(w => w.PadAddress == TestWalks.Marker);
+        page.CountText.Should().Be("1 test walk.");
+    });
+
+    [Fact]
+    public void Adding_a_walk_on_a_past_day_leaves_today_alone() => UiThread.Run(() =>
+    {
+        var (tracker, page) = Page();
+        var before = tracker.Today.Steps;
+        page.Day = "2026-12-10";
+
+        page.AddWalkCommand.Execute(null);
+
+        page.MessageIsError.Should().BeFalse();
+        tracker.Today.Steps.Should().Be(before);
+        var day = new DateOnly(2026, 12, 10);
+        tracker.Repository.GetWalks(At(day, 0), At(day.AddDays(1), 0)).Should()
+            .ContainSingle(w => w.PadAddress == TestWalks.Marker && w.Steps == 3000);
+    });
+
+    [Theory]
+    [InlineData(nameof(DevelopViewModel.Steps), "abc")]
+    [InlineData(nameof(DevelopViewModel.Steps), "-5")]
+    [InlineData(nameof(DevelopViewModel.Minutes), "0")]
+    [InlineData(nameof(DevelopViewModel.DistanceKm), "")]
+    [InlineData(nameof(DevelopViewModel.Kcal), "x")]
+    [InlineData(nameof(DevelopViewModel.Day), "2026-13-01")]
+    [InlineData(nameof(DevelopViewModel.StartTime), "25:00")]
+    public void Bad_input_writes_nothing(string field, string value) => UiThread.Run(() =>
+    {
+        var (tracker, page) = Page();
+        typeof(DevelopViewModel).GetProperty(field)!.SetValue(page, value);
+
+        page.AddWalkCommand.Execute(null);
+
+        page.MessageIsError.Should().BeTrue();
+        page.Message.Should().NotBeEmpty();
+        TestWalks.All(tracker.Repository).Should().BeEmpty();
+    });
+
+    [Fact]
+    public void A_walk_cannot_end_in_the_future() => UiThread.Run(() =>
+    {
+        var (tracker, page) = Page();
+        page.StartTime = "13:50";
+
+        page.AddWalkCommand.Execute(null);
+
+        page.MessageIsError.Should().BeTrue();
+        TestWalks.All(tracker.Repository).Should().BeEmpty();
+    });
+
+    [Fact]
+    public void Fill_past_days_adds_walks_and_counts_them() => UiThread.Run(() =>
+    {
+        var (tracker, page) = Page();
+
+        page.FillPastDaysCommand.Execute(null);
+
+        page.MessageIsError.Should().BeFalse();
+        var walks = TestWalks.All(tracker.Repository);
+        walks.Select(w => DateOnly.FromDateTime(w.StartedAt.ToLocalTime().DateTime)).Distinct()
+            .Should().BeEquivalentTo(Enumerable.Range(1, 14).Select(i => Today.AddDays(-i)));
+        page.CountText.Should().Be($"{walks.Count} test walks.");
+    });
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("367")]
+    [InlineData("x")]
+    public void Fill_refuses_odd_day_counts(string days) => UiThread.Run(() =>
+    {
+        var (tracker, page) = Page();
+        page.PastDays = days;
+
+        page.FillPastDaysCommand.Execute(null);
+
+        page.MessageIsError.Should().BeTrue();
+        TestWalks.All(tracker.Repository).Should().BeEmpty();
+    });
+
+    [Fact]
+    public void Remove_takes_out_test_walks_and_updates_today() => UiThread.Run(() =>
+    {
+        var (tracker, page) = Page();
+        tracker.Repository.Insert(Real(At(Today, 8), 30, Pad));
+        tracker.ReloadToday();
+        var before = tracker.Today.Steps;
+        page.AddWalkCommand.Execute(null);
+
+        page.RemoveTestWalksCommand.Execute(null);
+
+        page.MessageIsError.Should().BeFalse();
+        tracker.Today.Steps.Should().Be(before);
+        tracker.TodayWalks.Should().ContainSingle(w => w.PadAddress == Pad);
+        page.CountText.Should().Be("No test walks.");
+    });
 }
 #endif
