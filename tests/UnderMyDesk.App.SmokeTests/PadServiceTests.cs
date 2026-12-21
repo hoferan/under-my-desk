@@ -48,8 +48,10 @@ public class PadServiceTests
             ConnectionChanged?.Invoke(address);
         }
 
-        public void Send(ulong address, PadFrame frame, DistanceUnit unit = DistanceUnit.Kilometre) =>
-            FrameReceived?.Invoke(address, frame, unit);
+        // Without a unit, the one PadConnection would read the frame in: the pad's, else the region's.
+        public void Send(ulong address, PadFrame frame, DistanceUnit? unit = null) =>
+            FrameReceived?.Invoke(address, frame, unit
+                ?? Pads.FirstOrDefault(p => p.Address == address)?.EffectiveConsoleUnit ?? PadEntry.RegionConsoleUnit);
         public void Identify(ulong address) => Identified?.Invoke(address, Fff0Protocol.Instance, PadDeviceInfo.Empty);
         public void ReportUnsupported(ulong address) => Unsupported?.Invoke(address);
     }
