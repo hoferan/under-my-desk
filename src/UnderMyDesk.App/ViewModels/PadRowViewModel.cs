@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using UnderMyDesk.App.Settings;
+using UnderMyDesk.Core.Units;
 
 namespace UnderMyDesk.App.ViewModels;
 
@@ -17,6 +18,11 @@ public sealed partial class PadRowViewModel : ObservableObject
     [ObservableProperty] bool _isHighlighted;
 
     [ObservableProperty] bool _isRenaming;
+
+    /// <summary>Whether the menu offers the console unit: not for a pad whose protocol has fixed units.</summary>
+    [ObservableProperty] bool _hasConsoleUnit;
+
+    DistanceUnit _consoleUnit;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowPlaceholder))]
@@ -48,6 +54,36 @@ public sealed partial class PadRowViewModel : ObservableObject
         Details = string.IsNullOrEmpty(pad.Firmware) ? pad.Details : $"{pad.Details} · firmware {pad.Firmware}";
         IsConnected = connected;
         IsUnsupported = unsupported;
+        HasConsoleUnit = pad.PreferredProtocol?.UsesConsoleUnit ?? true;
+        if (_consoleUnit != pad.EffectiveConsoleUnit)
+        {
+            _consoleUnit = pad.EffectiveConsoleUnit;
+            OnPropertyChanged(nameof(IsConsoleKm));
+            OnPropertyChanged(nameof(IsConsoleMiles));
+        }
+    }
+
+    /// <summary>The check mark on "Console shows km". Checking it saves km; unchecking it changes nothing.</summary>
+    public bool IsConsoleKm
+    {
+        get => _consoleUnit == DistanceUnit.Kilometre;
+        set => PickConsoleUnit(value, DistanceUnit.Kilometre);
+    }
+
+    /// <summary>The check mark on "Console shows miles".</summary>
+    public bool IsConsoleMiles
+    {
+        get => _consoleUnit == DistanceUnit.Mile;
+        set => PickConsoleUnit(value, DistanceUnit.Mile);
+    }
+
+    void PickConsoleUnit(bool pick, DistanceUnit unit)
+    {
+        if (pick)
+            _owner.SetConsoleUnit(this, unit);
+        // A click on the checked item unchecks it; telling the menu again puts the check back.
+        OnPropertyChanged(nameof(IsConsoleKm));
+        OnPropertyChanged(nameof(IsConsoleMiles));
     }
 
     [RelayCommand]

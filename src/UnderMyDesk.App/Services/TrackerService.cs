@@ -65,7 +65,7 @@ public sealed class TrackerService : ObservableObject, IAsyncDisposable
         Walk? open = null;
         TryRepo("open database", () =>
         {
-            Repository.EnsureCreated();
+            Repository.EnsureCreated(Settings.ConsoleUnitOf);
             var closed = Repository.CloseOpenWalksExceptNewest();
             if (closed > 0)
                 Log.Write($"ended {closed} older open walk(s) by timeout");
@@ -89,6 +89,7 @@ public sealed class TrackerService : ObservableObject, IAsyncDisposable
         _previousSteps = _today.Steps;
 
         Pads.FrameReceived += OnFrame;
+        Pads.ConsoleUnitChanged += OnConsoleUnitChanged;
         Pads.PropertyChanged += OnPadsChanged;
         _padConnected = _connected = Pads.Connected;
         if (_padConnected)
@@ -506,6 +507,29 @@ public sealed class TrackerService : ObservableObject, IAsyncDisposable
         Refresh();
     }
 
+    /// <summary>
+    /// Corrects the pad's saved walks, and the open walk and baseline when the tracker follows that pad, so they match
+    /// the frames read in the new unit. Switching back undoes it.
+    /// </summary>
+    void OnConsoleUnitChanged(ulong pad, DistanceUnit from, DistanceUnit to)
+    {
+        if (_stopped)
+            return;
+        var factor = ConsoleUnits.Factor(from, to);
+        var follows = _trackerPad == pad;
+        // Saved first, so the database and the tracker are corrected from the same values.
+        if (follows && _tracker.Current is { Id: not 0 } open)
+            Save(open);
+        TryRepo("correct the pad's distances", () =>
+            Log.Write($"console unit {from} to {to}: corrected {Repository.ScaleDistancesOf(pad, factor)} walk(s)"));
+        if (follows)
+            _tracker.ScaleDistances(factor);
+        // The speed shown was read in the old unit.
+        Live = null;
+        LoadSaved();
+        Refresh();
+    }
+
     /// <summary>Runs every second on the timer. Tests call it directly.</summary>
     internal void OnTick()
     {
@@ -758,6 +782,7 @@ public sealed class TrackerService : ObservableObject, IAsyncDisposable
         _stopped = true;
         _timer.Stop();
         Pads.FrameReceived -= OnFrame;
+        Pads.ConsoleUnitChanged -= OnConsoleUnitChanged;
         Pads.PropertyChanged -= OnPadsChanged;
         if (_tracker.Current is { } open)
             Save(open);

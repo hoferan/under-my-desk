@@ -4,6 +4,7 @@ using UnderMyDesk.App.Services;
 using UnderMyDesk.App.Settings;
 using UnderMyDesk.Core.Pads;
 using UnderMyDesk.Core.Pads.Protocols;
+using UnderMyDesk.Core.Units;
 
 namespace UnderMyDesk.App.SmokeTests;
 
@@ -27,7 +28,7 @@ public class PadServiceTests
         public IReadOnlyCollection<PadEntry> Pads { get; private set; } = pads;
         public bool Disposed { get; private set; }
         public ulong? ActiveAddress { get; set; }
-        public event Action<ulong, PadFrame>? FrameReceived;
+        public event Action<ulong, PadFrame, DistanceUnit>? FrameReceived;
         public event Action<ulong?>? ConnectionChanged;
         public event Action<ulong, IPadProtocol, PadDeviceInfo>? Identified;
         public event Action<ulong>? Unsupported;
@@ -47,7 +48,8 @@ public class PadServiceTests
             ConnectionChanged?.Invoke(address);
         }
 
-        public void Send(ulong address, PadFrame frame) => FrameReceived?.Invoke(address, frame);
+        public void Send(ulong address, PadFrame frame, DistanceUnit unit = DistanceUnit.Kilometre) =>
+            FrameReceived?.Invoke(address, frame, unit);
         public void Identify(ulong address) => Identified?.Invoke(address, Fff0Protocol.Instance, PadDeviceInfo.Empty);
         public void ReportUnsupported(ulong address) => Unsupported?.Invoke(address);
     }
@@ -115,7 +117,86 @@ public class PadServiceTests
         settings.Pads.Should().ContainSingle().Which.Should().Be(new PadEntry(Home)
         {
             LocalName = "URTM028", Manufacturer = "UREVO", Model = "URTM028", Firmware = "V1", ProtocolId = "fff0",
+            ConsoleUnit = PadEntry.RegionConsoleUnit,
         });
+    });
+
+    [Fact]
+    public void Identified_keeps_the_console_unit_the_user_chose() => UiThread.Run(() =>
+    {
+        var other = PadEntry.RegionConsoleUnit == DistanceUnit.Mile ? DistanceUnit.Kilometre : DistanceUnit.Mile;
+        var (pads, settings, _) = NewService(UiThread.Urtm028 with { ConsoleUnit = other });
+
+        pads.OnIdentified(Home, Fff0Protocol.Instance, PadDeviceInfo.Empty);
+
+        settings.Pads[0].ConsoleUnit.Should().Be(other);
+    });
+
+    [Fact]
+    public void SetConsoleUnit_saves_and_hands_the_pads_to_the_connection() => UiThread.Run(() =>
+    {
+        var saves = 0;
+        var settings = new AppSettings { Pads = [UiThread.Urtm028 with { ConsoleUnit = DistanceUnit.Mile }] };
+        FakeConnection? connection = null;
+        var pads = new PadService(settings, () => ++saves > 0, list => connection = new FakeConnection(list));
+        pads.Start();
+
+        pads.SetConsoleUnit(Home, DistanceUnit.Kilometre);
+        pads.SetConsoleUnit(Home, DistanceUnit.Kilometre);
+        pads.SetConsoleUnit(Office, DistanceUnit.Mile);
+
+        settings.Pads.Should().ContainSingle().Which.ConsoleUnit.Should().Be(DistanceUnit.Kilometre);
+        saves.Should().Be(1, "an unchanged unit is not saved again, and an unknown pad is ignored");
+        connection!.Pads.Should().ContainSingle().Which.EffectiveConsoleUnit.Should().Be(DistanceUnit.Kilometre);
+        Stop(pads);
+    });
+
+    [Fact]
+    public void A_frame_read_in_the_unit_the_pad_had_before_a_change_is_dropped() => UiThread.Run(() =>
+    {
+        var (pads, connections) = StartService(UiThread.Urtm028 with { ConsoleUnit = DistanceUnit.Mile });
+        var frames = new List<PadFrame>();
+        pads.FrameReceived += (_, frame) => frames.Add(frame);
+        var running = new PadFrame(PadStatus.Running, 2.5, 60, 40, 3, 100);
+        connections[0].Send(Home, running, DistanceUnit.Mile);
+
+        pads.SetConsoleUnit(Home, DistanceUnit.Kilometre);
+        Pump();
+        connections[0].Send(Home, running with { ElapsedSec = 61 }, DistanceUnit.Kilometre);
+        Pump();
+
+        frames.Select(f => f.ElapsedSec).Should().Equal(61);
+        Stop(pads);
+    });
+
+    [Fact]
+    public void ConsoleUnitChanged_is_raised_only_when_the_unit_the_pad_is_read_in_changes() => UiThread.Run(() =>
+    {
+        var (pads, _, _) = NewService(UiThread.Urtm028);
+        var changes = new List<(ulong, DistanceUnit, DistanceUnit)>();
+        pads.ConsoleUnitChanged += (address, from, to) => changes.Add((address, from, to));
+        var region = PadEntry.RegionConsoleUnit;
+        var other = region == DistanceUnit.Mile ? DistanceUnit.Kilometre : DistanceUnit.Mile;
+
+        pads.SetConsoleUnit(Home, region);
+        pads.Pads[0].ConsoleUnit.Should().Be(region, "picking the unit it already had saves it");
+        pads.SetConsoleUnit(Home, other);
+
+        changes.Should().Equal((Home, region, other));
+    });
+
+    [Fact]
+    public void Console_unit_of_a_pad_falls_back_to_the_region() => UiThread.Run(() =>
+    {
+        var settings = new AppSettings
+        {
+            Pads = [UiThread.Urtm028 with { ConsoleUnit = DistanceUnit.Mile }, new PadEntry(Office)],
+        };
+
+        settings.ConsoleUnitOf(Home).Should().Be(DistanceUnit.Mile);
+        settings.ConsoleUnitOf(Office).Should().Be(PadEntry.RegionConsoleUnit, "a pad that never connected has none saved");
+        settings.ConsoleUnitOf(0x1).Should().Be(PadEntry.RegionConsoleUnit, "a pad removed since");
+        settings.ConsoleUnitOf(null).Should().Be(PadEntry.RegionConsoleUnit, "walks from before pads were saved");
     });
 
     [Fact]

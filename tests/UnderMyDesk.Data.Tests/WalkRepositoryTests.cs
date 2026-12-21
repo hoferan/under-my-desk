@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using UnderMyDesk.Core.Sessions;
+using UnderMyDesk.Core.Units;
 using UnderMyDesk.Data;
 
 namespace UnderMyDesk.Data.Tests;
@@ -13,9 +14,14 @@ public sealed class WalkRepositoryTests : IDisposable
     private WalkRepository CreateRepo()
     {
         var repo = new WalkRepository(DbPath);
-        repo.EnsureCreated();
+        repo.EnsureCreated(Km);
         return repo;
     }
+
+    private static readonly Func<ulong?, DistanceUnit> Km = _ => DistanceUnit.Kilometre;
+
+    // Keeps the stored distances as they are, for tests about the schema.
+    private static readonly Func<ulong?, DistanceUnit> Miles = _ => DistanceUnit.Mile;
 
     private static DateTimeOffset T(int day, int hour = 8) => new(2026, 12, day, hour, 30, 15, 123, TimeSpan.Zero);
 
@@ -133,9 +139,9 @@ public sealed class WalkRepositoryTests : IDisposable
         Directory.Exists(Path.GetDirectoryName(DbPath)).Should().BeFalse();
         var repo = new WalkRepository(DbPath);
 
-        repo.EnsureCreated();
+        repo.EnsureCreated(Km);
         var id = repo.Insert(NewWalk(T(3)));
-        repo.EnsureCreated();
+        repo.EnsureCreated(Km);
 
         File.Exists(DbPath).Should().BeTrue();
         repo.GetWalks(T(1), T(10)).Should().ContainSingle().Which.Id.Should().Be(id);
@@ -244,11 +250,12 @@ public sealed class WalkRepositoryTests : IDisposable
     }
 
     [Fact]
-    public void EnsureCreated_creates_a_version_3_database()
+    public void EnsureCreated_creates_a_version_4_database_without_a_copy_of_it()
     {
         CreateRepo();
 
-        UserVersion().Should().Be(3);
+        UserVersion().Should().Be(4);
+        File.Exists(DbPath + WalkRepository.BeforeV4Suffix).Should().BeFalse();
     }
 
     [Fact]
@@ -257,10 +264,10 @@ public sealed class WalkRepositoryTests : IDisposable
         CreateVersion2Database(T(3));
         var repo = new WalkRepository(DbPath);
 
-        repo.EnsureCreated();
-        repo.EnsureCreated();
+        repo.EnsureCreated(Miles);
+        repo.EnsureCreated(Miles);
 
-        UserVersion().Should().Be(3);
+        UserVersion().Should().Be(4);
         var old = NewWalk(T(3), T(3).AddMinutes(30)) with { Id = 1, EndReason = WalkEndReason.Timeout };
         repo.GetWalks(T(3).AddHours(-1), T(3).AddHours(1)).Should().ContainSingle().Which.Should().Be(old);
         repo.GetSamples(1, T(1)).Should().ContainSingle();
@@ -268,6 +275,129 @@ public sealed class WalkRepositoryTests : IDisposable
         var full = FullWalk(T(4), T(4, 9), WalkEndReason.Stopped) with { PadAddress = 0x545000274406 };
         var id = repo.Insert(full);
         repo.GetWalks(T(4).AddHours(-1), T(4).AddHours(1)).Should().ContainSingle().Which.Should().Be(full with { Id = id });
+    }
+
+    // As version 3 of the schema created it: the walk from version 2 without a pad, and walks of pads 1 and 2, each
+    // with a sample. Distances and speeds were decoded as if every console showed miles.
+    private void CreateVersion3Database()
+    {
+        CreateVersion2Database(T(3));
+        using var conn = new SqliteConnection($"Data Source={DbPath};Pooling=False");
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            ALTER TABLE walks ADD COLUMN pad_address INTEGER NULL;
+            INSERT INTO walks (id, started_at, ended_at, elapsed_sec, distance_m, steps, kcal, offset_distance_m, pad_address)
+            VALUES (2, '2026-12-04T08:30:15.123Z', '2026-12-04T09:30:15.123Z', 2876, 2703.69792, 3281, 114, 160.9344, 1),
+                   (3, '2026-12-05T08:30:15.123Z', '2026-12-05T09:30:15.123Z', 1800, 1609.344, 2000, 70, 0, 2);
+            INSERT INTO samples (walk_id, at, speed_kmh, elapsed_sec, distance_m, steps, kcal)
+            VALUES (2, '2026-12-04T08:40:15.123Z', 4.02336, 600, 563.2704, 700, 24),
+                   (3, '2026-12-05T08:40:15.123Z', 4.02336, 600, 563.2704, 700, 24);
+            PRAGMA user_version = 3;
+            """;
+        cmd.ExecuteNonQuery();
+    }
+
+    private static readonly Func<ulong?, DistanceUnit> KmExceptPad2 =
+        pad => pad == 2 ? DistanceUnit.Mile : DistanceUnit.Kilometre;
+
+    [Fact]
+    public void Migrating_to_version_4_divides_distance_and_speed_of_walks_from_pads_set_to_km()
+    {
+        CreateVersion3Database();
+        var repo = new WalkRepository(DbPath);
+
+        repo.EnsureCreated(KmExceptPad2);
+
+        UserVersion().Should().Be(4);
+        var walks = repo.GetWalks(T(1), T(6)).ToDictionary(w => w.Id);
+        walks[1].DistanceM.Should().BeApproximately(2345.5 / 1.609344, 0.001, "a walk without a pad takes the unit for null");
+        walks[2].DistanceM.Should().BeApproximately(1680, 0.001);
+        walks[2].Offset.DistanceM.Should().BeApproximately(100, 0.001);
+        walks[2].ElapsedSec.Should().Be(2876);
+        walks[2].Steps.Should().Be(3281);
+        walks[2].Kcal.Should().Be(114);
+        var sample = repo.GetSamples(2, T(1)).Should().ContainSingle().Subject;
+        sample.SpeedKmh.Should().BeApproximately(2.5, 0.0001);
+        sample.DistanceM.Should().BeApproximately(350, 0.001);
+        sample.Steps.Should().Be(700);
+        repo.GetSamples(1, T(1)).Should().ContainSingle().Which.SpeedKmh.Should().BeApproximately(3.5 / 1.609344, 0.0001);
+    }
+
+    [Fact]
+    public void Migrating_to_version_4_leaves_walks_from_pads_set_to_miles_alone()
+    {
+        CreateVersion3Database();
+        var repo = new WalkRepository(DbPath);
+
+        repo.EnsureCreated(KmExceptPad2);
+
+        repo.GetWalks(T(5), T(6)).Should().ContainSingle().Which.DistanceM.Should().Be(1609.344);
+        repo.GetSamples(3, T(1)).Should().ContainSingle().Which.SpeedKmh.Should().Be(4.02336);
+    }
+
+    [Fact]
+    public void Migrating_to_version_4_runs_once()
+    {
+        CreateVersion3Database();
+        var repo = new WalkRepository(DbPath);
+
+        repo.EnsureCreated(Km);
+        repo.EnsureCreated(Km);
+
+        repo.GetWalks(T(4), T(5)).Should().ContainSingle().Which.DistanceM.Should().BeApproximately(1680, 0.001);
+    }
+
+    [Fact]
+    public void Migrating_to_version_4_first_keeps_a_copy_of_the_database_as_it_was()
+    {
+        CreateVersion3Database();
+        var repo = new WalkRepository(DbPath);
+
+        repo.EnsureCreated(Km);
+
+        var copyPath = DbPath + WalkRepository.BeforeV4Suffix;
+        new WalkRepository(copyPath).GetWalks(T(4), T(5)).Should().ContainSingle().Which.DistanceM.Should().Be(2703.69792);
+        using var conn = new SqliteConnection($"Data Source={copyPath};Pooling=False");
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "PRAGMA user_version;";
+        ((long)cmd.ExecuteScalar()!).Should().Be(3);
+    }
+
+    [Fact]
+    public void Migrating_to_version_4_keeps_a_copy_that_is_already_there()
+    {
+        CreateVersion3Database();
+        File.WriteAllText(DbPath + WalkRepository.BeforeV4Suffix, "older copy");
+        var repo = new WalkRepository(DbPath);
+
+        repo.EnsureCreated(Km);
+
+        UserVersion().Should().Be(4);
+        repo.GetWalks(T(4), T(5)).Should().ContainSingle().Which.DistanceM.Should().BeApproximately(1680, 0.001);
+        File.ReadAllText(DbPath + WalkRepository.BeforeV4Suffix).Should().Be("older copy");
+    }
+
+    [Fact]
+    public void ScaleDistancesOf_scales_only_that_pads_walks_and_samples()
+    {
+        CreateVersion3Database();
+        var repo = new WalkRepository(DbPath);
+        repo.EnsureCreated(Miles);
+
+        repo.ScaleDistancesOf(1, 0.5).Should().Be(1);
+
+        var walks = repo.GetWalks(T(1), T(6)).ToDictionary(w => w.Id);
+        walks[1].DistanceM.Should().Be(2345.5, "a walk without a pad");
+        walks[2].DistanceM.Should().BeApproximately(1351.84896, 0.0001);
+        walks[2].Offset.DistanceM.Should().BeApproximately(80.4672, 0.0001);
+        walks[3].DistanceM.Should().Be(1609.344);
+        var sample = repo.GetSamples(2, T(1)).Single();
+        sample.SpeedKmh.Should().BeApproximately(2.01168, 0.00001);
+        sample.DistanceM.Should().BeApproximately(281.6352, 0.0001);
+        repo.GetSamples(3, T(1)).Single().SpeedKmh.Should().Be(4.02336);
+        repo.ScaleDistancesOf(99, 0.5).Should().Be(0);
     }
 
     [Fact]
@@ -413,10 +543,10 @@ public sealed class WalkRepositoryTests : IDisposable
         CreateVersion1Database(T(3));
         var repo = new WalkRepository(DbPath);
 
-        repo.EnsureCreated();
-        repo.EnsureCreated();
+        repo.EnsureCreated(Miles);
+        repo.EnsureCreated(Miles);
 
-        UserVersion().Should().Be(3);
+        UserVersion().Should().Be(4);
         repo.GetOpenWalk().Should().Be(NewWalk(T(3)) with { Id = 1 });
         repo.GetSamples(1, T(1)).Should().ContainSingle();
         var full = FullWalk(T(4), T(4, 9), WalkEndReason.Stopped);

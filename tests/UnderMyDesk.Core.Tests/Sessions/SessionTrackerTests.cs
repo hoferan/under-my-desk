@@ -544,6 +544,71 @@ public class SessionTrackerTests
         tracker.Current.RawCounters.Should().Be(new PadCounters(105, 130, 160, 6));
     }
 
+    // A pad read as miles, then switched to km: without scaling, the smaller km counters look like a reset.
+    [Fact]
+    public void ScaleDistances_keeps_the_open_walk_going_when_the_frames_change_unit()
+    {
+        var tracker = NewTracker();
+        var rec = new Recorder(tracker);
+        tracker.OnFrame(Running(600, steps: 700, distance: 1609.344));
+
+        tracker.ScaleDistances(1 / 1.609344);
+        tracker.OnFrame(Running(601, steps: 702, distance: 1001));
+
+        rec.Ended.Should().BeEmpty();
+        rec.Started.Should().ContainSingle();
+        tracker.Current!.DistanceM.Should().BeApproximately(1001, 0.001);
+        tracker.Current.ElapsedSec.Should().Be(601);
+        tracker.Current.Steps.Should().Be(702);
+    }
+
+    [Fact]
+    public void ScaleDistances_scales_the_offset_of_a_walk_after_a_timeout()
+    {
+        var tracker = NewTracker();
+        tracker.OnFrame(Running(100, steps: 150, distance: 160.9344, kcal: 5));
+        _clock.Advance(SessionTracker.PauseEndsWalkAfter);
+        tracker.OnTick();
+        tracker.OnFrame(Running(105, steps: 160, distance: 177.02784, kcal: 6));
+
+        tracker.ScaleDistances(1 / 1.609344);
+
+        tracker.Current!.Offset.DistanceM.Should().BeApproximately(100, 0.001);
+        tracker.Current.DistanceM.Should().BeApproximately(10, 0.001);
+        tracker.Current.Offset.Steps.Should().Be(150);
+    }
+
+    [Fact]
+    public void ScaleDistances_scales_the_baseline_so_the_pad_can_continue_from_it()
+    {
+        var tracker = NewTracker();
+        var rec = new Recorder(tracker);
+        tracker.OnFrame(Running(100, steps: 150, distance: 160.9344, kcal: 5));
+        _clock.Advance(SessionTracker.PauseEndsWalkAfter);
+        tracker.OnTick();
+
+        tracker.ScaleDistances(1 / 1.609344);
+        tracker.OnFrame(Running(105, steps: 160, distance: 110, kcal: 6));
+
+        var offset = tracker.Current!.Offset;
+        (offset.ElapsedSec, offset.Steps, offset.Kcal).Should().Be((100, 150, 5));
+        offset.DistanceM.Should().BeApproximately(100, 0.001);
+        tracker.Current.DistanceM.Should().BeApproximately(10, 0.001, "the walk continues from the baseline");
+        tracker.Current.ElapsedSec.Should().Be(5);
+        rec.Ended.Should().ContainSingle("only the walk that timed out");
+    }
+
+    [Fact]
+    public void ScaleDistances_without_a_walk_or_baseline_does_nothing()
+    {
+        var tracker = NewTracker();
+
+        tracker.ScaleDistances(2);
+        tracker.OnFrame(Running(10, steps: 10, distance: 8));
+
+        tracker.Current!.DistanceM.Should().Be(8);
+    }
+
     [Fact]
     public void Restart_after_timeout_end_with_pad_still_paused_starts_no_walk()
     {

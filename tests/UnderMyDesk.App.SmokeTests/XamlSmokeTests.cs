@@ -400,7 +400,7 @@ public class XamlSmokeTests
     public void SettingsView_pad_menu_renames_and_removes(string theme) => UiThread.Run(() =>
     {
         UiThread.UseTheme(theme);
-        var tracker = UiThread.NewTracker([UiThread.Urtm028]);
+        var tracker = UiThread.NewTracker([UiThread.Urtm028 with { ConsoleUnit = DistanceUnit.Kilometre }]);
         var view = new SettingsView(tracker, Updater.NotInstalled, () => null);
         view.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
         UiThread.Layout(view);
@@ -412,7 +412,16 @@ public class XamlSmokeTests
         more.ContextMenu.IsOpen.Should().BeTrue();
         UiThread.Idle();
         var items = more.ContextMenu.Items.OfType<MenuItem>().ToList();
-        items.Select(i => (string)i.Header).Should().Equal("Rename", "Remove");
+        items.Select(i => (string)i.Header).Should().Equal("Rename", "Console shows km", "Console shows miles", "Remove");
+        items.Should().OnlyContain(i => i.Visibility == Visibility.Visible);
+        (items[1].IsChecked, items[2].IsChecked).Should().Be((true, false));
+        items[2].IsChecked = true;
+        tracker.Pads.Pads.Single().ConsoleUnit.Should().Be(DistanceUnit.Mile);
+        (items[1].IsChecked, items[2].IsChecked).Should().Be((false, true));
+        items[2].IsChecked = false;
+        items[2].IsChecked.Should().BeTrue("unchecking the checked unit puts the check back");
+        tracker.Pads.Pads.Single().ConsoleUnit.Should().Be(DistanceUnit.Mile);
+        items[1].IsChecked = true;
         items[0].Command.Execute(null);
         more.ContextMenu.IsOpen = false;
         UiThread.Layout(view);
@@ -429,7 +438,7 @@ public class XamlSmokeTests
         row.IsRenaming.Should().BeFalse();
         tracker.Pads.Pads.Single().CustomName.Should().Be("Home office");
 
-        items[1].Command.Execute(null);
+        items[3].Command.Execute(null);
         tracker.Pads.Pads.Should().BeEmpty();
         UiThread.Layout(view);
         view.PadsHint.Text.Should().Be("Add your walking pad to track your walks.");

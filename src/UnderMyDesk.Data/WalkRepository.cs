@@ -1,6 +1,8 @@
 using System.Globalization;
 using Microsoft.Data.Sqlite;
+using UnderMyDesk.Core.Pads;
 using UnderMyDesk.Core.Sessions;
+using UnderMyDesk.Core.Units;
 
 namespace UnderMyDesk.Data;
 
@@ -19,7 +21,10 @@ public sealed class WalkRepository(string dbPath)
         SELECT last_insert_rowid();
         """;
     /// <summary>The database version this build writes; <see cref="EnsureCreated"/> migrates older ones.</summary>
-    public const int SchemaVersion = 3;
+    public const int SchemaVersion = 4;
+
+    /// <summary>Added to the database's file name for the copy kept from before version 4 changed the distances.</summary>
+    public const string BeforeV4Suffix = ".before-v4";
 
     private const string MigrateV1ToV2 = """
         ALTER TABLE walks ADD COLUMN last_active_at TEXT NULL;
@@ -33,29 +38,106 @@ public sealed class WalkRepository(string dbPath)
     private const string MigrateV2ToV3 = "ALTER TABLE walks ADD COLUMN pad_address INTEGER NULL;";
 
     /// <summary>Creates the database at the current schema version, or migrates an older one. Safe to call every start.</summary>
-    public void EnsureCreated()
+    /// <param name="consoleUnitOf">
+    /// The unit the console of the pad with that address is set to, and for null the unit of walks saved before
+    /// version 3, which have no pad. Up to version 3 the app read every pad's speed and distance as miles. Moving to
+    /// version 4 divides them by 1.609344 for pads set to km, after keeping a copy of the database next to it, with
+    /// <see cref="BeforeV4Suffix"/> added to its name.
+    /// </param>
+    public void EnsureCreated(Func<ulong?, DistanceUnit> consoleUnitOf)
     {
         var dir = Path.GetDirectoryName(Path.GetFullPath(dbPath));
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
 
         using var conn = Open();
         Execute(conn, "PRAGMA journal_mode=WAL;");
-        using var tx = conn.BeginTransaction();
         // Version 1 databases never set user_version, so they read 0 like a new file; the walks table tells them apart.
         var version = (long)Scalar(conn, "PRAGMA user_version;")!;
         if (version >= SchemaVersion)
             return;
         var hasWalks = Scalar(conn, "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'walks';") is not null;
+        // Outside the transaction, which a backup can't run in.
+        if (hasWalks && Scalar(conn, "SELECT 1 FROM walks LIMIT 1;") is not null)
+            KeepCopy(conn, dbPath + BeforeV4Suffix);
+
+        using var tx = conn.BeginTransaction();
         if (!hasWalks)
             Execute(conn, LoadSchema());
         else
         {
             if (version < 2)
                 Execute(conn, MigrateV1ToV2);
-            Execute(conn, MigrateV2ToV3);
+            if (version < 3)
+                Execute(conn, MigrateV2ToV3);
+            MigrateV3ToV4(conn, consoleUnitOf);
         }
         Execute(conn, $"PRAGMA user_version = {SchemaVersion};");
         tx.Commit();
+    }
+
+    // Best effort: the migration runs in a transaction either way, and failing here would leave the database at the
+    // old version while the app writes walks read the new way. A copy left by an earlier start stays, since it has
+    // the oldest data.
+    private static void KeepCopy(SqliteConnection conn, string path)
+    {
+        if (File.Exists(path))
+            return;
+        try
+        {
+            using var copy = new SqliteConnection(
+                new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString());
+            conn.BackupDatabase(copy);
+        }
+        catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private static void MigrateV3ToV4(SqliteConnection conn, Func<ulong?, DistanceUnit> consoleUnitOf)
+    {
+        var pads = new List<long?>();
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.CommandText = "SELECT DISTINCT pad_address FROM walks;";
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+                pads.Add(r.IsDBNull(0) ? null : r.GetInt64(0));
+        }
+        var factor = ConsoleUnits.Factor(DistanceUnit.Mile, DistanceUnit.Kilometre);
+        foreach (var pad in pads)
+        {
+            if (consoleUnitOf(pad is { } address ? (ulong)address : null) == DistanceUnit.Kilometre)
+                ScaleDistances(conn, pad, factor);
+        }
+    }
+
+    /// <summary>
+    /// Multiplies the distances and speeds of every walk of <paramref name="pad"/> and of its samples by
+    /// <paramref name="factor"/>, after the pad's console unit changed. Returns how many walks it changed.
+    /// </summary>
+    public int ScaleDistancesOf(ulong pad, double factor)
+    {
+        using var conn = Open();
+        using var tx = conn.BeginTransaction();
+        var walks = ScaleDistances(conn, (long)pad, factor);
+        tx.Commit();
+        return walks;
+    }
+
+    // A null pad scales the walks saved before version 3, which have none.
+    private static int ScaleDistances(SqliteConnection conn, long? pad, double factor)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            UPDATE samples SET distance_m = distance_m * $factor, speed_kmh = speed_kmh * $factor
+                WHERE walk_id IN (SELECT id FROM walks WHERE pad_address IS $pad);
+            UPDATE walks SET distance_m = distance_m * $factor, offset_distance_m = offset_distance_m * $factor
+                WHERE pad_address IS $pad;
+            SELECT changes();
+            """;
+        cmd.Parameters.AddWithValue("$factor", factor);
+        cmd.Parameters.AddWithValue("$pad", (object?)pad ?? DBNull.Value);
+        return Convert.ToInt32(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
     }
 
     public long Insert(Walk w)

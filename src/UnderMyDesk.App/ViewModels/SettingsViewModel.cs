@@ -173,6 +173,12 @@ public sealed partial class SettingsViewModel : PreferencesViewModel
 
     internal void CancelRename(PadRowViewModel row) => row.IsRenaming = false;
 
+    internal void SetConsoleUnit(PadRowViewModel row, DistanceUnit unit)
+    {
+        _pads.SetConsoleUnit(row.Address, unit);
+        Sync();
+    }
+
     /// <summary>Removes the pad. For a few seconds Undo brings it back with its name and details.</summary>
     internal void Remove(PadRowViewModel row)
     {

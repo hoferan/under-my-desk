@@ -2,6 +2,7 @@ using System.IO.Compression;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using UnderMyDesk.Core.Sessions;
+using UnderMyDesk.Core.Units;
 
 namespace UnderMyDesk.Data.Tests;
 
@@ -41,7 +42,7 @@ public sealed class DataBackupTests : IDisposable
     private WalkRepository DataFolder(string pc, string settings, params int[] steps)
     {
         var repo = new WalkRepository(Db(pc));
-        repo.EnsureCreated();
+        repo.EnsureCreated(_ => DistanceUnit.Kilometre);
         foreach (var s in steps)
             repo.Insert(NewWalk(s));
         File.WriteAllText(Settings(pc), settings);
@@ -244,7 +245,7 @@ public sealed class DataBackupTests : IDisposable
     {
         DataFolder("old", "{}", 1000);
         DataBackup.Create(Db("old"), Settings("old"), Zip, Now);
-        new WalkRepository(Db("new")).EnsureCreated();
+        new WalkRepository(Db("new")).EnsureCreated(_ => DistanceUnit.Kilometre);
         new WalkRepository(Db("new")).Insert(NewWalk(5000));
         // A folder where the settings file belongs makes the last move fail.
         Directory.CreateDirectory(Settings("new"));

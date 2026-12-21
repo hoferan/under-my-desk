@@ -1,3 +1,5 @@
+using UnderMyDesk.Core.Units;
+
 namespace UnderMyDesk.Core.Pads.Protocols;
 
 /// <summary>
@@ -7,7 +9,6 @@ public sealed class Fff0Protocol : IPadProtocol
 {
     public static readonly Fff0Protocol Instance = new();
 
-    const double KmPerMile = 1.609344;
     const int CounterFrameMinLength = 18;
 
     Fff0Protocol()
@@ -18,6 +19,8 @@ public sealed class Fff0Protocol : IPadProtocol
     public Guid Service { get; } = BluetoothUuid.FromShortId(0xFFF0);
     public Guid Notify { get; } = BluetoothUuid.FromShortId(0xFFF1);
     public Guid? Write { get; } = BluetoothUuid.FromShortId(0xFFF2);
+
+    public bool UsesConsoleUnit => true;
 
     public IReadOnlyList<byte[]> Handshake =>
     [
@@ -31,7 +34,7 @@ public sealed class Fff0Protocol : IPadProtocol
         || ad.ServiceUuids.Contains(Service)
         || ad.ServiceUuids.Contains(BluetoothUuid.Ftms);
 
-    public PadFrame? Decode(ReadOnlySpan<byte> data)
+    public PadFrame? Decode(ReadOnlySpan<byte> data, DistanceUnit consoleUnit)
     {
         if (data.Length < 6 || data[0] != 0x02 || data[1] != 0x51 || data[^1] != 0x03)
             return null;
@@ -50,11 +53,13 @@ public sealed class Fff0Protocol : IPadProtocol
         if (data.Length < CounterFrameMinLength)
             return new PadFrame(status, null, null, null, null, null);
 
+        // Speed and distance come in the console's unit: 0.1 km/h and 0.01 km, or 0.1 mph and 0.01 mile.
+        var kmPerUnit = ConsoleUnits.KmPer(consoleUnit);
         return new PadFrame(
             status,
-            U16(data, 3) * 0.1 * KmPerMile,
+            U16(data, 3) * 0.1 * kmPerUnit,
             U16(data, 5),
-            U16(data, 7) * 16.09344,
+            U16(data, 7) * 10 * kmPerUnit,
             U16(data, 9) * 0.1,
             U16(data, 11));
     }

@@ -107,6 +107,33 @@ public class SettingsViewModelTests
     });
 
     [Fact]
+    public void Console_unit_items_show_and_set_the_unit_of_the_pads_console() => UiThread.Run(() =>
+    {
+        var (viewModel, pads) = NewViewModel(() => null, UiThread.Urtm028 with { ConsoleUnit = DistanceUnit.Kilometre });
+        var row = viewModel.Rows.Single();
+        (row.IsConsoleKm, row.IsConsoleMiles).Should().Be((true, false));
+
+        var changed = new List<string?>();
+        row.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        row.IsConsoleMiles = true;
+
+        pads.Pads[0].ConsoleUnit.Should().Be(DistanceUnit.Mile);
+        (row.IsConsoleKm, row.IsConsoleMiles).Should().Be((false, true));
+        changed.Should().Contain([nameof(row.IsConsoleKm), nameof(row.IsConsoleMiles)]);
+
+        changed.Clear();
+        row.IsConsoleMiles = false;
+        pads.Pads[0].ConsoleUnit.Should().Be(DistanceUnit.Mile, "unchecking the checked item keeps it");
+        row.IsConsoleMiles.Should().BeTrue();
+        changed.Should().Contain(nameof(row.IsConsoleMiles), "so the menu checks it again");
+
+        row.IsConsoleKm = true;
+        pads.Pads[0].ConsoleUnit.Should().Be(DistanceUnit.Kilometre);
+        viewModel.Detach();
+    });
+
+    [Fact]
     public void Rename_commits_the_typed_name_cancel_keeps_the_old_one_and_empty_goes_back() => UiThread.Run(() =>
     {
         var (viewModel, pads) = NewViewModel(() => null, UiThread.Urtm028);

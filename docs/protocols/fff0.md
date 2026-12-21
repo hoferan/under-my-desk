@@ -31,16 +31,26 @@ While the belt is stopped the URTM028 often sends nothing, and the link stays up
 | Offset | Field | Unit |
 |---|---|---|
 | 2 | status | `00` idle, `01` stopped, `02` countdown, `03` running, `04` pausing, `0A` paused |
-| 3-4 | speed | 0.1 mph |
+| 3-4 | speed | 0.1 km/h or 0.1 mph, as the console is set |
 | 5-6 | elapsed | seconds (current walk) |
-| 7-8 | distance | 0.01 mile |
+| 7-8 | distance | 0.01 km or 0.01 mile, as the console is set |
 | 9-10 | energy | 0.1 kcal |
 | 11-12 | steps | count (current walk) |
 | 17 | checksum | algorithm unknown, ignored |
 
-Captured frame: `02510314004910E7004D065513000000004803`. It decodes to running, 2.0 mph (3.22 km/h), 4169 s, 2.31 mi (3.718 km), 161.3 kcal, 4949 steps.
+Captured frame: `02510314004910E7004D065513000000004803`. It decodes to running, 2.0 km/h, 4169 s, 2.31 km, 161.3 kcal, 4949 steps.
 
-The app converts to metric: speed x 0.1 x 1.609344 gives km/h, distance x 16.09344 gives metres, energy x 0.1 gives kcal.
+## Console unit
+
+Speed and distance come in the unit the console shows, km or miles. No byte in the frame says which, so each pad has a setting for it: "Console shows km" or "Console shows miles" in the pad's menu under Settings > Pads. It starts out as km where the Windows home location uses the metric system, and as miles elsewhere, and is saved when the pad first connects.
+
+Changing it multiplies the speeds and distances of all that pad's saved walks by 1.609344 or divides them by it, along with the walk in progress, so the walk goes on instead of looking like a reset of the pad's counters. A frame that was read in the old unit but not yet counted is dropped.
+
+On 2026-12-21 a URTM028 with the console in km showed 2.5 KMH, 1.68 KM, 3281 steps and 114 CAL after 47:56. The app, which read miles then, showed 4.0 km/h and a distance 1.609 times the console's, while time, steps and kcal matched ([#35](https://github.com/hoferan/under-my-desk/issues/35)). Steps and kcal don't depend on the console unit. The captured frame above has the same steps and kcal per unit of distance as that walk, so it was in km too.
+
+Nobody has captured the URTM028 with its console in miles yet. Reading miles is an assumption: speed x 0.1 x 1.609344 gives km/h and distance x 16.09344 gives metres. In km, speed x 0.1 gives km/h and distance x 10 gives metres. Energy x 0.1 gives kcal either way.
+
+Up to database version 3 the app read every pad as miles. The move to version 4 divides the stored speeds and distances by 1.609344 for pads set to km, and first keeps a copy of the database as `undermydesk.db.before-v4`.
 
 ## Other pads
 
@@ -48,4 +58,4 @@ The URTM059 (open-source project `Sebiann/underfoot`, PROTOCOL.md) sends 25-byte
 
 ## FTMS
 
-After the handshake, FTMS Treadmill Data (`0x2ACD`) stopped updating on the URTM028 and showed only zeros, so the app reads `FFF1` only. Nobody has checked whether the units change when the console is set to km.
+After the handshake, FTMS Treadmill Data (`0x2ACD`) stopped updating on the URTM028 and showed only zeros, so the app reads `FFF1` only.

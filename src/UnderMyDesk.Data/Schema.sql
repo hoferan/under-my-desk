@@ -1,4 +1,4 @@
--- Schema version 3, for a new database. WalkRepository.EnsureCreated migrates older databases.
+-- Schema version 4, for a new database. WalkRepository.EnsureCreated migrates older databases.
 CREATE TABLE IF NOT EXISTS walks (
     id                 INTEGER PRIMARY KEY,
     started_at         TEXT NOT NULL,

@@ -96,6 +96,16 @@
                             <ContextMenu Style="{StaticResource ThemedMenu}">
                                 <MenuItem Style="{StaticResource ThemedMenuItem}" Header="Rename"
                                           Command="{Binding RenameCommand}" />
+                                <!-- What the pad's own display is set to: some pads send speed and distance in it. -->
+                                <Separator Style="{StaticResource ThemedSeparator}"
+                                           Visibility="{Binding HasConsoleUnit, Converter={StaticResource Vis}}" />
+                                <MenuItem Style="{StaticResource ThemedMenuItem}" Header="Console shows km"
+                                          IsCheckable="True" IsChecked="{Binding IsConsoleKm, Mode=TwoWay}"
+                                          Visibility="{Binding HasConsoleUnit, Converter={StaticResource Vis}}" />
+                                <MenuItem Style="{StaticResource ThemedMenuItem}" Header="Console shows miles"
+                                          IsCheckable="True" IsChecked="{Binding IsConsoleMiles, Mode=TwoWay}"
+                                          Visibility="{Binding HasConsoleUnit, Converter={StaticResource Vis}}" />
+                                <Separator Style="{StaticResource ThemedSeparator}" />
                                 <MenuItem Style="{StaticResource ThemedMenuItem}" Header="Remove"
                                           Command="{Binding RemoveCommand}" />
                             </ContextMenu>

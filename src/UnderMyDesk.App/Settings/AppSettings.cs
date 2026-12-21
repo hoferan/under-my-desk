@@ -8,6 +8,14 @@ public sealed class AppSettings
 {
     /// <summary>The known pads in the order they were added. Replace the list to change it; never mutate it.</summary>
     public IReadOnlyList<PadEntry> Pads { get; set; } = [];
+
+    /// <summary>
+    /// The console unit of the pad with that address. A pad not in the list, or null for walks saved before the app
+    /// kept the pad, gets <see cref="PadEntry.RegionConsoleUnit"/>.
+    /// </summary>
+    public DistanceUnit ConsoleUnitOf(ulong? address) =>
+        Pads.FirstOrDefault(p => p.Address == address)?.EffectiveConsoleUnit ?? PadEntry.RegionConsoleUnit;
+
     public int DailyStepGoal { get; set; } = 10000;
 
     /// <summary>Where the overlay's pill was dropped last: its top-left corner in device pixels.</summary>
