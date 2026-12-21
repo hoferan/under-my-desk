@@ -1,6 +1,7 @@
 using FluentAssertions;
 using UnderMyDesk.Core.Pads;
 using UnderMyDesk.Core.Pads.Protocols;
+using UnderMyDesk.Core.Units;
 
 namespace UnderMyDesk.Core.Tests.Pads;
 
@@ -10,26 +11,49 @@ public class Fff0ProtocolTests
     static readonly Guid Fff0 = Guid.Parse("0000fff0-0000-1000-8000-00805f9b34fb");
     static readonly Guid Ftms = Guid.Parse("00001826-0000-1000-8000-00805f9b34fb");
 
+    const string RunningFrame = "02510314004910E7004D065513000000004803";
+
     [Fact]
-    public void Decode_running_frame_from_URTM028()
+    public void Decode_running_frame_from_URTM028_with_the_console_in_km()
     {
-        var f = P.Decode(Convert.FromHexString("02510314004910E7004D065513000000004803"))!;
+        var f = P.Decode(Convert.FromHexString(RunningFrame), DistanceUnit.Kilometre)!;
         f.Status.Should().Be(PadStatus.Running);
-        f.SpeedKmh.Should().BeApproximately(3.2187, 0.001);
+        f.SpeedKmh.Should().BeApproximately(2.0, 0.001);
         f.ElapsedSec.Should().Be(4169);
-        f.DistanceM.Should().BeApproximately(3717.6, 0.1);
+        f.DistanceM.Should().BeApproximately(2310, 0.1);
         f.Kcal.Should().BeApproximately(161.3, 0.01);
         f.Steps.Should().Be(4949);
         f.HasCounters.Should().BeTrue();
     }
 
     [Fact]
+    public void Decode_running_frame_with_the_console_in_miles_converts_speed_and_distance_only()
+    {
+        var f = P.Decode(Convert.FromHexString(RunningFrame), DistanceUnit.Mile)!;
+        f.SpeedKmh.Should().BeApproximately(3.2187, 0.001);
+        f.DistanceM.Should().BeApproximately(3717.6, 0.1);
+        f.ElapsedSec.Should().Be(4169);
+        f.Kcal.Should().BeApproximately(161.3, 0.01);
+        f.Steps.Should().Be(4949);
+    }
+
+    // The console of a URTM028 set to km showed 2.5 KMH while the app, reading miles, showed 4.0 km/h (#35).
+    [Theory]
+    [InlineData(DistanceUnit.Kilometre, 2.5)]
+    [InlineData(DistanceUnit.Mile, 4.0234)]
+    public void Decode_speed_follows_the_console_unit(DistanceUnit unit, double kmh)
+    {
+        var frame = Convert.FromHexString("02510319000000000000000000000000000003");
+        P.Decode(frame, unit)!.SpeedKmh.Should().BeApproximately(kmh, 0.001);
+    }
+
+    [Fact]
     public void Decode_25_byte_frame_uses_same_offsets()
     {
-        var hex = "02510314004910E7004D065513" + new string('0', 22) + "03";
+        var hex = RunningFrame[..26] + new string('0', 22) + "03";
         var bytes = Convert.FromHexString(hex);
         bytes.Should().HaveCount(25);
-        var f = P.Decode(bytes)!;
+        var f = P.Decode(bytes, DistanceUnit.Kilometre)!;
         f.Steps.Should().Be(4949);
         f.ElapsedSec.Should().Be(4169);
     }
@@ -37,7 +61,7 @@ public class Fff0ProtocolTests
     [Fact]
     public void Decode_idle_short_frame_gives_status_only()
     {
-        var f = P.Decode(Convert.FromHexString("025100010803"))!;
+        var f = P.Decode(Convert.FromHexString("025100010803"), DistanceUnit.Kilometre)!;
         f.Should().Be(new PadFrame(PadStatus.Idle, null, null, null, null, null));
         f.HasCounters.Should().BeFalse();
     }
@@ -50,11 +74,11 @@ public class Fff0ProtocolTests
     [InlineData(0x04, PadStatus.Pausing)]
     [InlineData(0x0A, PadStatus.Paused)]
     public void Decode_maps_each_status_byte(byte wire, PadStatus status) =>
-        P.Decode([0x02, 0x51, wire, 0x01, 0x08, 0x03])!.Status.Should().Be(status);
+        P.Decode([0x02, 0x51, wire, 0x01, 0x08, 0x03], DistanceUnit.Kilometre)!.Status.Should().Be(status);
 
     [Fact]
     public void Decode_handshake_ack_returns_null()
-        => P.Decode(Convert.FromHexString("0250030000020F03")).Should().BeNull();
+        => P.Decode(Convert.FromHexString("0250030000020F03"), DistanceUnit.Kilometre).Should().BeNull();
 
     [Theory]
     [InlineData("")]
@@ -65,7 +89,7 @@ public class Fff0ProtocolTests
     {
         var bytes = Convert.FromHexString(hex);
         PadFrame? result = null;
-        var act = () => result = P.Decode(bytes);
+        var act = () => result = P.Decode(bytes, DistanceUnit.Kilometre);
         act.Should().NotThrow();
         result.Should().BeNull();
     }
@@ -73,7 +97,7 @@ public class Fff0ProtocolTests
     [Fact]
     public void Decode_unknown_status_byte_maps_to_Unknown()
     {
-        var f = P.Decode(Convert.FromHexString("025107010803"))!;
+        var f = P.Decode(Convert.FromHexString("025107010803"), DistanceUnit.Kilometre)!;
         f.Status.Should().Be(PadStatus.Unknown);
         f.SpeedKmh.Should().BeNull();
         f.ElapsedSec.Should().BeNull();

@@ -79,6 +79,25 @@ public sealed class SessionTracker
         if (Current is not null) Current = Current with { Id = id };
     }
 
+    /// <summary>
+    /// Multiplies every distance the tracker keeps by <paramref name="factor"/>: the open walk, its offset and the
+    /// baseline. Call it when the pad's frames change unit, or the smaller counters of the next frame would look like
+    /// a reset of the pad.
+    /// </summary>
+    public void ScaleDistances(double factor)
+    {
+        Current = Current is null ? null : Scale(Current, factor);
+        _staleWalk = _staleWalk is null ? null : Scale(_staleWalk, factor);
+        _baseline = _baseline is { } baseline ? baseline with { DistanceM = baseline.DistanceM * factor } : null;
+        _lastCounters = _lastCounters is { } last ? last with { DistanceM = last.DistanceM * factor } : null;
+    }
+
+    private static Walk Scale(Walk walk, double factor) => walk with
+    {
+        DistanceM = walk.DistanceM * factor,
+        Offset = walk.Offset with { DistanceM = walk.Offset.DistanceM * factor },
+    };
+
     public void OnFrame(PadFrame frame)
     {
         EndStaleWalk();

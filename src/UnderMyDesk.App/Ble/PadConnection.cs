@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Runtime.InteropServices.WindowsRuntime;
 using UnderMyDesk.App.Settings;
 using UnderMyDesk.Core.Pads;
+using UnderMyDesk.Core.Units;
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Bluetooth.Advertisement;
 using Windows.Devices.Bluetooth.GenericAttributeProfile;
@@ -54,8 +55,8 @@ public sealed class PadConnection : IPadConnection
     /// when the pad lacks its service, the pad's services pick a protocol from <see cref="PadProtocols.All"/>.</param>
     public PadConnection(IReadOnlyCollection<PadEntry> pads) => _pads = ToMap(pads);
 
-    /// <summary>Raised for each status frame, with the address of the pad that sent it.</summary>
-    public event Action<ulong, PadFrame>? FrameReceived;
+    /// <summary>Raised for each status frame, with the address of the pad that sent it and the unit it was read in.</summary>
+    public event Action<ulong, PadFrame, DistanceUnit>? FrameReceived;
 
     /// <summary>The address of the pad that just connected, or null when it disconnected.</summary>
     public event Action<ulong?>? ConnectionChanged;
@@ -415,8 +416,10 @@ public sealed class PadConnection : IPadConnection
         if (!_forwardFrames)
             return;
         var address = _address;
-        if (protocol.Decode(data) is { } frame)
-            Raise(() => FrameReceived?.Invoke(address, frame));
+        // Looked up for every frame, so a unit changed in Settings applies to the walk in progress.
+        var unit = _pads.TryGetValue(address, out var entry) ? entry.EffectiveConsoleUnit : PadEntry.RegionConsoleUnit;
+        if (protocol.Decode(data, unit) is { } frame)
+            Raise(() => FrameReceived?.Invoke(address, frame, unit));
     }
 
     static void DisposeAll(IEnumerable<GattDeviceService> services)

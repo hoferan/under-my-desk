@@ -3,12 +3,14 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using UnderMyDesk.App.Ble;
 using UnderMyDesk.App.Settings;
 using UnderMyDesk.Core.Pads;
+using UnderMyDesk.Core.Units;
 
 namespace UnderMyDesk.App.Services;
 
 /// <summary>
 /// The known pads and the connection to whichever of them is awake. Owns the pad list in the settings: every change
-/// to it goes through <see cref="AddPad"/>, <see cref="RenamePad"/>, <see cref="RemovePad"/> or an identified pad.
+/// to it goes through <see cref="AddPad"/>, <see cref="RenamePad"/>, <see cref="SetConsoleUnit"/>,
+/// <see cref="RemovePad"/> or an identified pad.
 /// Create it on the UI thread; its events and property changes are raised there.
 /// </summary>
 public sealed class PadService : ObservableObject, IAsyncDisposable
@@ -52,6 +54,12 @@ public sealed class PadService : ObservableObject, IAsyncDisposable
 
     /// <summary>A status frame from the connected pad, with its address. Raised on the UI thread.</summary>
     public event Action<ulong, PadFrame>? FrameReceived;
+
+    /// <summary>
+    /// The pad's speed and distance are read in another unit from now on: address, old unit, new unit. Raised on the UI
+    /// thread before any frame read in the new unit.
+    /// </summary>
+    public event Action<ulong, DistanceUnit, DistanceUnit>? ConsoleUnitChanged;
 
     public IReadOnlyList<PadEntry> Pads => _settings.Pads;
 
@@ -157,6 +165,31 @@ public sealed class PadService : ObservableObject, IAsyncDisposable
         Replace(entry with { CustomName = custom });
     }
 
+    /// <summary>
+    /// Saves what the pad's console is set to. Frames from then on are read in that unit, also while the pad is
+    /// connected, and <see cref="ConsoleUnitChanged"/> lets the tracker correct the pad's walks. Does nothing for a pad
+    /// whose protocol has fixed units.
+    /// </summary>
+    public void SetConsoleUnit(ulong address, DistanceUnit unit)
+    {
+        if (Find(address) is not { } entry || entry.ConsoleUnit == unit
+            || entry.PreferredProtocol is { UsesConsoleUnit: false })
+            return;
+        var before = entry.EffectiveConsoleUnit;
+        Log.Write($"pad {KnownPads.FormatAddress(address)}: console shows {unit}");
+        Replace(entry with { ConsoleUnit = unit });
+        if (before == unit)
+            return;
+        try
+        {
+            ConsoleUnitChanged?.Invoke(address, before, unit);
+        }
+        catch (Exception ex)
+        {
+            Log.Write($"ConsoleUnitChanged handler failed: {ex}");
+        }
+    }
+
     /// <summary>Removes the pad and saves. Removing the connected pad disconnects it.</summary>
     public void RemovePad(ulong address)
     {
@@ -219,10 +252,17 @@ public sealed class PadService : ObservableObject, IAsyncDisposable
         var connection = _connect(Pads);
         _connection = connection;
         // Events from a connection that was replaced must not reach the tracker.
-        connection.FrameReceived += (address, frame) =>
+        connection.FrameReceived += (address, frame, unit) =>
         {
             Log.Frame(frame);
-            Post(connection, () => OnFrame(address, frame));
+            Post(connection, () =>
+            {
+                // Read before the pad's console unit changed, and posted before the tracker corrected its walks.
+                if (Find(address) is { } pad && pad.EffectiveConsoleUnit != unit)
+                    Log.Write($"dropped a frame read in {unit}");
+                else
+                    OnFrame(address, frame);
+            });
         };
         connection.ConnectionChanged += address => Post(connection, () => OnConnectionChanged(address));
         connection.Identified += (address, protocol, info) => Post(connection, () => OnIdentified(address, protocol, info));
@@ -277,6 +317,8 @@ public sealed class PadService : ObservableObject, IAsyncDisposable
             Manufacturer = info.Manufacturer ?? entry.Manufacturer,
             Model = info.Model ?? entry.Model,
             Firmware = info.Firmware ?? entry.Firmware,
+            // Saved, so a later change of the Windows home location doesn't change how this pad is read.
+            ConsoleUnit = entry.ConsoleUnit ?? PadEntry.RegionConsoleUnit,
         };
         if (updated != entry)
             Replace(updated);

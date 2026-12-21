@@ -51,6 +51,8 @@ Skip for now, or closing the welcome screen, keeps the default settings and star
 
 With a pad at home and another at the office, add the second one under Settings > Pads and give each a name, such as "Home office" and "Office". The app connects to whichever of your pads is awake, and each walk records the pad it was on.
 
+A UREVO pad sends speed and distance in the unit its console shows, km or miles. The app assumes km where Windows is set to a metric country and miles elsewhere. If the speed in the app doesn't match the console, open the pad's ··· menu under Settings > Pads and pick Console shows km or Console shows miles. The app then also corrects the walks it already saved from that pad, including the one in progress, and switching back undoes it. This setting only changes how the app reads the pad; the units it shows are under Settings > Units.
+
 On later starts the app opens in the tray only. Turn on Settings > Open the window at start to see the main window as well. It opens where you left it, maximised or not.
 
 Closing the main window keeps the app running in the tray, and the first time a toast says so. Quit it from the tray menu.
@@ -84,8 +86,9 @@ To add a pad model or a whole protocol, see [docs/adding-a-pad.md](docs/adding-a
 Everything lives in `%LOCALAPPDATA%\UnderMyDesk\`:
 
 - `undermydesk.db`: walks and samples. A belt that runs for less than a minute without counting a step isn't kept as a walk.
-- `settings.json`: your pads (address, advertised name, model, firmware, your name for each), daily goal, overlay position. If the file can't be read, the app starts with defaults and keeps the old file as `settings.json.bad`.
+- `settings.json`: your pads (address, advertised name, model, firmware, your name for each, the unit its console shows), daily goal, overlay position. If the file can't be read, the app starts with defaults and keeps the old file as `settings.json.bad`.
 - `undermydesk.log`: log file; start the exe with `--log-frames` to log every frame from the pad
+- `undermydesk.db.before-v4`: a copy of the database from before the update that corrected the speeds and distances of pads whose console shows km. You can delete it once your history looks right.
 
 The installer keeps the app itself in a separate folder, `%LOCALAPPDATA%\UnderMyDesk.App\`, so uninstalling never touches this data.
 

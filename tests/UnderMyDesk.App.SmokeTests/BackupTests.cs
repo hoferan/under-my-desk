@@ -6,6 +6,7 @@ using UnderMyDesk.App.Services;
 using UnderMyDesk.App.ViewModels;
 using UnderMyDesk.App.Views;
 using UnderMyDesk.Core.Sessions;
+using UnderMyDesk.Core.Units;
 using UnderMyDesk.Data;
 
 namespace UnderMyDesk.App.SmokeTests;
@@ -21,7 +22,7 @@ public sealed class BackupTests
     {
         Directory.CreateDirectory(_dir);
         var repo = new WalkRepository(DbPath);
-        repo.EnsureCreated();
+        repo.EnsureCreated(_ => DistanceUnit.Kilometre);
         repo.Insert(new Walk(0, Now.AddHours(-3), Now.AddHours(-2), 1800, 2400, 3200, 95));
         File.WriteAllText(SettingsPath, "{}");
     }

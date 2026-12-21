@@ -3,6 +3,7 @@ using UnderMyDesk.App.Settings;
 using UnderMyDesk.Core.Pads;
 using UnderMyDesk.Core.Sessions;
 using UnderMyDesk.Core.Stats;
+using UnderMyDesk.Core.Units;
 
 namespace UnderMyDesk.App.SmokeTests;
 
@@ -48,6 +49,38 @@ public class TrackerServiceTests
         reached.Should().ContainSingle("changing the goal does not announce it again");
         tracker.ClaimGoalToast().Should().BeTrue();
         tracker.ClaimGoalToast().Should().BeFalse("the toast shows once a day");
+    });
+
+    // The pad's console shows km, but the app read miles: 1 km read as 1.609 km. The user corrects it mid-walk.
+    [Fact]
+    public void Changing_the_console_unit_mid_walk_corrects_the_pads_walks_without_splitting_the_open_one() =>
+        UiThread.Run(() =>
+    {
+        var clock = new TestClock(Local(10));
+        var office = new PadEntry(Office) { ConsoleUnit = DistanceUnit.Mile };
+        var tracker = UiThread.NewTracker([UiThread.Urtm028 with { ConsoleUnit = DistanceUnit.Mile }, office], clock);
+        var earlier = tracker.Repository.Insert(new Walk(0, Local(9), Local(9, 30), 1800, 1609.344, 3200, 95, PadAddress: Home));
+        var atOffice = tracker.Repository.Insert(new Walk(0, Local(8), Local(8, 30), 1800, 1609.344, 3000, 90, PadAddress: Office));
+        tracker.ReloadToday();
+        tracker.Pads.OnConnectionChanged(Home);
+        tracker.Pads.OnFrame(Home, new PadFrame(PadStatus.Running, 4.02336, 600, 3218.688, 40, 1000));
+        clock.Now += TimeSpan.FromSeconds(1);
+
+        tracker.Pads.SetConsoleUnit(Home, DistanceUnit.Kilometre);
+        tracker.Pads.OnFrame(Home, new PadFrame(PadStatus.Running, 2.5, 601, 2001, 40.1, 1002));
+
+        tracker.CurrentWalk!.DistanceM.Should().BeApproximately(2001, 0.001);
+        tracker.CurrentWalk.ElapsedSec.Should().Be(601);
+        tracker.TodayWalks.Should().HaveCount(3, "the open walk goes on");
+        var saved = tracker.Repository.GetWalks(Local(7), Local(11)).ToDictionary(w => w.Id);
+        saved[earlier].DistanceM.Should().BeApproximately(1000, 0.001);
+        saved[atOffice].DistanceM.Should().Be(1609.344, "another pad keeps its own unit");
+        tracker.Today.DistanceM.Should().BeApproximately(1000 + 1609.344 + 2001, 0.01);
+
+        tracker.Pads.SetConsoleUnit(Home, DistanceUnit.Mile);
+        tracker.Repository.GetWalks(Local(9), Local(9, 1)).Single().DistanceM.Should()
+            .BeApproximately(1609.344, 0.001, "switching back undoes it");
+        tracker.CurrentWalk!.DistanceM.Should().BeApproximately(2001 * 1.609344, 0.001);
     });
 
     [Fact]
