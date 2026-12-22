@@ -16,7 +16,8 @@ $images = Join-Path $root 'docs/images'
 
 $env:UNDERMYDESK_SCREENSHOTS = $images
 try {
-    dotnet test (Join-Path $root 'tests/UnderMyDesk.App.SmokeTests') -c Release `
+    # Any version other than 0.0.0-dev keeps "[DEV]" out of the title bar.
+    dotnet test (Join-Path $root 'tests/UnderMyDesk.App.SmokeTests') -c Release -p:Version=1.0.0 `
         --filter 'FullyQualifiedName~UnderMyDesk.App.SmokeTests.Screenshots'
     if ($LASTEXITCODE -ne 0) { throw "The screenshot tests failed." }
 }
